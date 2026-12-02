@@ -85,6 +85,19 @@ export function requireTeacher(req: Request): NextResponse | null {
   return s.role === 'teacher' ? null : json({ error: 'Доступно только учителю', code: 'role' }, 403);
 }
 
+/** Администратор определяется по базе при каждом запросе (а не по cookie): права можно отозвать сразу. */
+export const isAdmin = (login: string) => !!db().prepare('SELECT 1 FROM teachers WHERE login=? AND admin=1').get(login);
+
+/** Маршрут администратора: вернёт сессию либо ответ-ошибку. */
+export function requireAdmin(req: Request): { session: Session } | { denied: NextResponse } {
+  const bad = sameOrigin(req);
+  if (bad) return { denied: bad };
+  const s = readSession(req);
+  if (!s) return { denied: json({ error: 'Нужен вход', code: 'auth' }, 401) };
+  if (s.role !== 'teacher' || !isAdmin(s.id)) return { denied: json({ error: 'Доступно только администратору', code: 'role' }, 403) };
+  return { session: s };
+}
+
 /** Маршрут студента: вернёт сессию студента либо ответ-ошибку. */
 export function requireStudent(req: Request): { session: Session } | { denied: NextResponse } {
   const bad = sameOrigin(req);
@@ -119,6 +132,26 @@ export function setPassword(login: string, pw: string) {
   const salt = crypto.randomBytes(16).toString('hex');
   db().prepare('UPDATE teachers SET salt=?, h=? WHERE login=?').run(salt, scrypt(String(pw).trim(), salt), nl(login));
 }
+
+/** Создать или обновить учителя (логин — в нормализованном виде). Пароль необязателен только при обновлении. */
+export function upsertTeacher(login: string, name: string, pw: string | undefined, admin: boolean | undefined) {
+  const l = nl(login);
+  const d = db();
+  const old = d.prepare('SELECT login FROM teachers WHERE login=?').get(l);
+  if (!old) d.prepare('INSERT INTO teachers(login,name,admin) VALUES(?,?,?)').run(l, name, admin ? 1 : 0);
+  else {
+    d.prepare('UPDATE teachers SET name=? WHERE login=?').run(name, l);
+    if (admin !== undefined) d.prepare('UPDATE teachers SET admin=? WHERE login=?').run(admin ? 1 : 0, l);
+  }
+  if (pw) {
+    setPassword(l, pw);
+    d.prepare('UPDATE teachers SET ph=NULL WHERE login=?').run(l); // старый хэш больше не нужен
+  }
+  return !old;
+}
+
+/** Пароль студента в формате старого клиента — как в accounts.js (регистр не важен). */
+export const studentPh = (pw: string) => legacyHash(pw);
 
 export function passwordProblem(pw: string): string {
   pw = String(pw || '');

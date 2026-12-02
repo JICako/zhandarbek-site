@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 const [login, pw] = process.argv.slice(2);
 if (!login || !pw) {
-  console.error('Использование: node tools/set-teacher-password.mjs "<логин>" "<новый пароль>"');
+  console.error('Использование: node tools/set-teacher-password.mjs "admin" "admin2026"');
   process.exit(1);
 }
 if (pw.length < 8 || !/\d/.test(pw) || !/\p{L}/u.test(pw)) {

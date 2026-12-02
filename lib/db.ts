@@ -35,6 +35,7 @@ export function db(): DatabaseSync {
   g.__portalDb = d;
   seed(d);
   seedTeachers(d);
+  migrateAdmin(d);
   return d;
 }
 
@@ -61,6 +62,15 @@ function seedTeachers(d: DatabaseSync) {
   d.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('seeded_teachers', ?)").run(new Date().toISOString());
 }
 
+/** Колонка admin у учителей. Если администратора нет вообще, им становится первый учитель (из исходного списка). */
+function migrateAdmin(d: DatabaseSync) {
+  const cols = d.prepare('PRAGMA table_info(teachers)').all() as { name: string }[];
+  if (!cols.some(c => c.name === 'admin')) d.exec('ALTER TABLE teachers ADD COLUMN admin INTEGER NOT NULL DEFAULT 0');
+  if (!d.prepare('SELECT 1 FROM teachers WHERE admin=1').get()) {
+    d.prepare('UPDATE teachers SET admin=1 WHERE login=(SELECT login FROM teachers ORDER BY rowid LIMIT 1)').run();
+  }
+}
+
 /** Первый запуск: переносим студентов и группы из старых accounts.js / groups.js (один раз). */
 function seed(d: DatabaseSync) {
   if (d.prepare("SELECT v FROM meta WHERE k='seeded'").get()) return;
@@ -80,6 +90,8 @@ function seed(d: DatabaseSync) {
 
 const str = (v: unknown, max = 300) => (typeof v === 'string' ? v.slice(0, max) : v == null ? '' : String(v).slice(0, max));
 const hash = (v: unknown) => (typeof v === 'string' && /^x?[0-9a-f]{1,64}$/i.test(v) ? v : undefined);
+
+export const cleanText = str;
 
 export function cleanStudent(r: Partial<StudentRec>): StudentRec | null {
   const id = str(r.id, 80).trim(), name = str(r.name).replace(/\s+/g, ' ').trim();
