@@ -1,0 +1,869 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>RJ-45 қысу симуляторы</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-height workbench — 3D stage on the left, instruction panel on the right (stacks on phones). Single dark workshop look. */
+:root{
+  --bg:#141920; --bg-2:#1a2129; --panel:#1b222b; --raise:#222b35; --line:#2d3743;
+  --fg:#e8edf2; --muted:#94a2b1; --dim:#66737f;
+  --brass:#e2ab4a; --brass-ink:#1c1406; --copper:#d0804a;
+  --ok:#47c98a; --warn:#e9b949; --bad:#f06d62; --led-off:#2a333d;
+  --label-bg:rgba(18,23,30,.86);
+  --f-display:"Exo 2","Segoe UI",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --c-o:#f07d1c; --c-g:#22a04a; --c-b:#2766d8; --c-br:#7c4b25; --c-w:#f2f1ea;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 410px;height:100%}
+
+/* ---------- stage ---------- */
+.stage{position:relative;min-width:0;overflow:hidden;background:var(--bg)}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;font-weight:500;color:var(--fg);
+  background:var(--label-bg);border:1px solid var(--line);border-radius:4px;padding:2px 8px;
+  transform:translate(-50%,-130%);transition:opacity .25s}
+.lbl::after{content:"";position:absolute;left:50%;bottom:-7px;width:1px;height:6px;background:var(--muted)}
+.lbl.pin{font-family:var(--f-mono);font-size:11px;padding:0 5px;border-color:var(--brass);color:var(--brass);transform:translate(-50%,-120%)}
+.lbl.pin::after{display:none}
+.lbl.hidden{opacity:0}
+.hud-top{position:absolute;top:14px;left:max(16px,env(safe-area-inset-left,0px));right:16px;display:flex;gap:10px;align-items:flex-start;pointer-events:none;flex-wrap:wrap}
+.hud-card{background:var(--label-bg);border:1px solid var(--line);border-radius:6px;padding:8px 12px;pointer-events:auto}
+.hud-step{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+.hud-title{font-family:var(--f-display);font-weight:700;font-size:18px;line-height:1.2;text-wrap:balance}
+.hud-std{font-family:var(--f-mono);font-weight:600;font-size:13px;color:var(--brass);padding:9px 12px}
+.tip{position:absolute;pointer-events:none;background:var(--label-bg);border:1px solid var(--brass);border-radius:5px;padding:5px 9px;font-size:12px;white-space:nowrap;transform:translate(12px,12px)}
+.transport{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 14px;padding-left:max(16px,env(safe-area-inset-left,0px));
+  display:flex;gap:10px;align-items:center;background:linear-gradient(to top,var(--bg) 30%,transparent)}
+.tbtn{background:var(--raise);border:1px solid var(--line);border-radius:6px;height:38px;min-width:38px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500;white-space:nowrap}
+.tbtn:hover{border-color:var(--brass)}
+.tbtn.primary{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600}
+.tbtn svg{width:16px;height:16px}
+.scrub{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.scrub input{width:100%;accent-color:var(--brass)}
+.ticks{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:10px;color:var(--dim);padding:0 4px}
+.view-tools{position:absolute;right:16px;top:14px;display:flex;gap:6px}
+.view-tools .tbtn{height:32px;font-size:12px;background:var(--label-bg)}
+.view-tools .tbtn[aria-pressed="true"]{border-color:var(--brass);color:var(--brass)}
+
+/* ---------- panel ---------- */
+.panel{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;min-width:0;
+  padding-block:20px 32px;padding-left:22px;padding-right:max(22px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+.eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-display);font-weight:800;font-size:26px;line-height:1.1;margin:4px 0 6px;text-wrap:balance}
+h1 em{font-style:normal;color:var(--brass)}
+.lead{color:var(--muted);margin:0;max-width:60ch}
+h2{font-family:var(--f-display);font-weight:700;font-size:15px;letter-spacing:.02em;margin:0 0 8px;text-wrap:balance}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg-2);border:1px solid var(--line);border-radius:7px;padding:3px;gap:3px}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+.seg button{background:transparent;border:0;border-radius:5px;padding:7px 6px;font-weight:600;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--brass);color:var(--brass-ink)}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font-weight:600;color:var(--muted);margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--brass)}
+.tabpane{display:flex;flex-direction:column;gap:18px}
+
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;counter-reset:s -1}
+.steps li{counter-increment:s}
+.steps button{width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:6px;padding:7px 10px 7px 40px;position:relative;color:var(--muted)}
+.steps button::before{content:counter(s);position:absolute;left:10px;top:7px;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);font-family:var(--f-mono);font-size:11px;display:grid;place-items:center;color:var(--muted)}
+.steps button:hover{background:var(--bg-2)}
+.steps .done button{color:var(--fg)}
+.steps .done button::before{background:var(--raise);border-color:var(--dim)}
+.steps .active button{background:var(--raise);border-color:var(--line);color:var(--fg)}
+.steps .active button::before{background:var(--brass);border-color:var(--brass);color:var(--brass-ink);font-weight:600}
+.steps .st{font-weight:600;display:block}
+.steps .sd{display:none;font-size:13px;color:var(--muted);margin-top:4px}
+.steps .active .sd{display:block}
+.steps .note{display:none;font-size:12.5px;margin-top:6px;padding:6px 8px;border-left:2px solid var(--brass);background:var(--bg-2);color:var(--fg)}
+.steps .active .note{display:block}
+
+.pinout{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.pinout th{font-family:var(--f-mono);font-weight:500;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.pinout td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.pinout tr:hover td{background:var(--bg-2)}
+.pinout td.n{font-family:var(--f-mono);color:var(--brass);width:28px}
+.pinout td.f{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.sw{display:inline-block;width:30px;height:12px;border-radius:6px;vertical-align:middle;margin-right:8px;border:1px solid rgba(0,0,0,.35)}
+.small{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+
+.slots{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.slot{aspect-ratio:1/2.6;max-width:100%;border:1px dashed var(--dim);border-radius:6px;background:var(--bg-2);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 0 6px;font-family:var(--f-mono);font-size:11px;color:var(--muted);min-width:0}
+.slot .bar{width:60%;flex:1;margin:4px 0;border-radius:4px}
+.slot.filled{border-style:solid;border-color:var(--line)}
+.slot.right{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+.slot.wrong{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad) inset}
+.palette{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.chip{display:flex;align-items:center;gap:8px;background:var(--bg-2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px;text-align:left}
+.chip:hover:not(:disabled){border-color:var(--brass)}
+.chip:disabled{opacity:.3;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:8px 14px;font-weight:600}
+.btn:hover:not(:disabled){border-color:var(--brass)}
+.btn.primary{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.msg{font-size:13px;padding:8px 10px;border-radius:6px;background:var(--bg-2);border:1px solid var(--line)}
+.msg.ok{border-color:var(--ok);color:var(--ok)}
+.msg.warn{border-color:var(--warn);color:var(--warn)}
+.msg.bad{border-color:var(--bad);color:var(--bad)}
+
+.tester{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.unit{background:#20262e;border:1px solid var(--line);border-radius:8px;padding:10px}
+.unit .uname{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.leds{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;text-align:center;font-family:var(--f-mono);font-size:10px;color:var(--dim)}
+.led{width:13px;height:13px;border-radius:50%;background:var(--led-off);margin:0 auto 2px;transition:background .08s,box-shadow .08s}
+.led.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.led.err{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.wiremap{width:100%;height:auto;display:block;background:var(--bg-2);border:1px solid var(--line);border-radius:8px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>span{font-size:12.5px;color:var(--muted)}
+
+@media (max-width:860px){
+  body{overflow:auto}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;height:auto}
+  .stage{height:64vh;min-height:380px}
+  .panel{border-left:0;border-top:1px solid var(--line);overflow:visible;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .hud-title{font-size:15px}
+  .tbtn .lbltext{display:none}
+  .view-tools{top:auto;bottom:78px;right:max(16px,env(safe-area-inset-right,0px))}
+}
+@media (prefers-reduced-motion:reduce){.led,.lbl{transition:none}}
+</style>
+
+<div class="app">
+  <section class="stage" id="stage" aria-label="3D модель">
+    <div class="labels" id="labels"></div>
+    <div class="hud-top">
+      <div class="hud-card"><div class="hud-step" id="hudStep">Қадам 0 / 7</div><div class="hud-title" id="hudTitle">Дайындық</div></div>
+      <div class="hud-card hud-std" id="hudStd">T568B</div>
+    </div>
+    <div class="view-tools">
+      <button class="tbtn" id="btnLabels" aria-pressed="true" title="Белгілерді көрсету/жасыру">Белгілер</button>
+      <button class="tbtn" id="btnCam" title="Камераны қалпына келтіру">Көрініс</button>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="transport">
+      <button class="tbtn" id="btnPrev" title="Алдыңғы қадам" aria-label="Алдыңғы қадам"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 2.5 4.5 8l6 5.5z"/></svg></button>
+      <button class="tbtn primary" id="btnPlay"><svg id="icoPlay" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5z"/></svg><span class="lbltext" id="playText">Ойнату</span></button>
+      <button class="tbtn" id="btnNext" title="Келесі қадам" aria-label="Келесі қадам"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 2.5 11.5 8l-6 5.5z"/></svg></button>
+      <div class="scrub">
+        <input type="range" id="scrub" min="0" max="700" value="0" step="1" aria-label="Процесс барысы">
+        <div class="ticks"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <header>
+      <div class="eyebrow">Компьютерлік желілер · Практикалық жұмыс</div>
+      <h1>UTP кабелін <em>RJ-45</em> коннекторына қысу</h1>
+      <p class="lead">Модельді тышқанмен айналдырып, дөңгелекшемен жақындатыңыз. Сымның үстіне апарсаңыз, түсі мен пин нөмірі шығады.</p>
+    </header>
+
+    <div class="field">
+      <span>Жалғау стандарты</span>
+      <div class="seg" id="stdSeg">
+        <button data-std="A" aria-pressed="false">T568A</button>
+        <button data-std="B" aria-pressed="true">T568B</button>
+        <button data-std="C" aria-pressed="false" disabled title="Алдымен «Жаттығу» бетінде өз ретіңізді жинаңыз">Өз ретім</button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-steps" aria-selected="true" data-tab="steps">Қадамдар</button>
+      <button role="tab" id="tab-practice" aria-selected="false" data-tab="practice">Жаттығу</button>
+      <button role="tab" id="tab-tester" aria-selected="false" data-tab="tester">LAN-тестер</button>
+    </nav>
+
+    <div class="tabpane" id="pane-steps">
+      <ol class="steps" id="steps"></ol>
+      <div>
+        <h2 id="pinoutTitle">T568B түстер реті</h2>
+        <table class="pinout">
+          <thead><tr><th>Пин</th><th>Сым түсі</th><th>Жұп</th><th>100BASE-TX</th></tr></thead>
+          <tbody id="pinout"></tbody>
+        </table>
+        <p class="small">10/100 Мбит/с желіде тек 1, 2, 3, 6 пиндер жұмыс істейді. 1 Гбит/с (1000BASE-T) барлық 4 жұпты пайдаланады.</p>
+      </div>
+    </div>
+
+    <div class="tabpane" id="pane-practice" hidden>
+      <div>
+        <h2>Сымдарды өзіңіз тізіп көріңіз</h2>
+        <p class="small" style="margin-top:0">Түсті басқанда ол келесі бос пинге орналасады. Ұяшықты басып, сымды алып тастауға болады. Контактілер жоғары, ысырма төмен қараған кезде 1-пин сол жақта.</p>
+      </div>
+      <div class="field">
+        <span>Мақсатты стандарт</span>
+        <div class="seg two" id="pracSeg">
+          <button data-std="A" aria-pressed="false">T568A</button>
+          <button data-std="B" aria-pressed="true">T568B</button>
+        </div>
+      </div>
+      <div class="slots" id="slots"></div>
+      <div class="palette" id="palette"></div>
+      <div class="row">
+        <button class="btn primary" id="pracCheck">Тексеру</button>
+        <button class="btn" id="pracApply" disabled>3D модельге қолдану</button>
+        <button class="btn" id="pracClear">Тазалау</button>
+      </div>
+      <div class="msg" id="pracMsg">8 сымның барлығын орналастырыңыз.</div>
+    </div>
+
+    <div class="tabpane" id="pane-tester" hidden>
+      <div>
+        <h2>Кабельді тексеру</h2>
+        <p class="small" style="margin-top:0">А ұшы — 3D модельдегі коннектор. Екінші (B) ұштың жалғануын таңдаңыз: екі ұшы бірдей болса — тура кабель, T568A ↔ T568B — кросс-кабель.</p>
+      </div>
+      <div class="field">
+        <span>B ұшының жалғануы</span>
+        <div class="seg" id="testSeg">
+          <button data-b="same" aria-pressed="true">А-мен бірдей</button>
+          <button data-b="A" aria-pressed="false">T568A</button>
+          <button data-b="B" aria-pressed="false">T568B</button>
+        </div>
+      </div>
+      <div class="tester">
+        <div class="unit"><div class="uname">Негізгі блок · А</div><div class="leds" id="ledsA"></div></div>
+        <div class="unit"><div class="uname">Қашықтағы блок · B</div><div class="leds" id="ledsB"></div></div>
+      </div>
+      <svg class="wiremap" id="wiremap" viewBox="0 0 280 200" role="img" aria-label="Сымдардың А және B ұштары арасындағы сәйкестігі"></svg>
+      <div class="msg" id="testMsg"></div>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = s => document.querySelector(s);
+
+/* ================= DATA ================= */
+const COL = {
+  wo:{name:'Ақ-қызғылт сары', hex:'#f07d1c', striped:true,  pair:0},
+  o: {name:'Қызғылт сары',    hex:'#f07d1c', striped:false, pair:0},
+  wg:{name:'Ақ-жасыл',        hex:'#22a04a', striped:true,  pair:1},
+  g: {name:'Жасыл',           hex:'#22a04a', striped:false, pair:1},
+  wb:{name:'Ақ-көк',          hex:'#2766d8', striped:true,  pair:2},
+  b: {name:'Көк',             hex:'#2766d8', striped:false, pair:2},
+  wbr:{name:'Ақ-қоңыр',       hex:'#7c4b25', striped:true,  pair:3},
+  br:{name:'Қоңыр',           hex:'#7c4b25', striped:false, pair:3}
+};
+const IDS = ['wo','o','wg','g','wb','b','wbr','br'];
+const PAIR_NAME = ['2-жұп (қызғылт сары)','3-жұп (жасыл)','1-жұп (көк)','4-жұп (қоңыр)'];
+const PAIR_SHORT = ['қызғылт сары','жасыл','көк','қоңыр'];
+const STD = { A:['wg','g','wo','b','wb','o','wbr','br'], B:['wo','o','wg','b','wb','g','wbr','br'] };
+const FUNC = ['TX+','TX−','RX+','—','—','RX−','—','—'];
+const STEPS = [
+  {t:'Дайындық', d:'Cat5e UTP кабелі (4 бұралған жұп, 8 сым, 24 AWG) және RJ-45 (8P8C) коннекторы. Құралдар: стриппер, кримпер, LAN-тестер.', n:'Қорғаныш қалпақшаны (бутс) кабельге алдын ала кигізіп алыңыз — кейін кигізу мүмкін емес.'},
+  {t:'Сыртқы қабықты сыдыру', d:'Стриппер пышағымен ПВХ қабықты айналдыра кесіп, шамамен 20–25 мм алып тастаймыз.', n:'Пышақты тым терең батырмаңыз: ішкі сымдардың оқшаулауы зақымдалмауы керек.'},
+  {t:'Жұптарды тарқату', d:'Төрт жұпты бір-бірінен ажыратып, әр жұптың бұрамын жазып, сымдарды түзулейміз.', n:'Бұрамды тек қажетті жерде ғана жазыңыз: Cat5e үшін 13 мм-ден аспауы тиіс.'},
+  {t:'Стандарт бойынша реттеу', d:'Сымдарды таңдалған стандарт ретімен бір жазықтыққа қатар тізіп, саусақпен қысып ұстаймыз.', n:'Контактілер жоғары, ысырма төмен қараса, 1-пин сол жақта болады.'},
+  {t:'Ұштарын тегістеп кесу', d:'Сымдарды қабық шетінен 13–14 мм қалдырып, бір сызықпен тегіс кесеміз.', n:'Ұштары тең болмаса, қысқа сым контактіге жетпей қалады.'},
+  {t:'Коннекторға кіргізу', d:'Сымдарды арналар бойымен коннектордың алдыңғы қабырғасына дейін итереміз. Сыртқы қабық коннектор ішіне 5–6 мм кіруі тиіс.', n:'Коннектордың ұшынан қараңыз: 8 мыс өзек алдыңғы қабырғаға тіреліп тұруы керек.'},
+  {t:'Кримпермен қысу', d:'Кримпер 8 алтын контактіні төмен басады: пышақ тәрізді контактілер оқшаулауды тесіп, мыс өзекке жанасады. Сына қабықты қысып бекітеді.', n:'Тұтқаны соңына дейін бір қалыпты қысыңыз; 2–3 рет қайта қысу контактіні сындыруы мүмкін.'},
+  {t:'LAN-тестермен тексеру', d:'Тестер 1-ден 8-ге дейінгі сымдарды кезекпен тексереді. Екі блоктағы шамдар бірдей ретпен жанса — кабель дұрыс.', n:'«LAN-тестер» бетінде B ұшын өзгертіп, тура және кросс-кабельді салыстырыңыз.'}
+];
+
+/* ================= GEOMETRY CONSTANTS (1 unit = 1 mm) ================= */
+const PITCH=1.02, WR=0.45, JK=6, TRIM=20.4, N=120, X0=-14;
+const CABLE_R=2.9, CABLE_IN=2.45, CONN_OFF=42;
+const RAM_UP=6.8, RAM_DOWN=3.35, CONTACT_TOP_PRE=4.55, WEDGE_TOP_PRE=3.8;
+const JIT={wo:.5,o:-.2,wg:.9,g:.1,wb:-.4,b:.6,wbr:0,br:.8};
+const BULGE={wo:0,o:.9,wg:-.9,g:.5,wb:-.5,b:1.1,wbr:-1.1,br:.3};
+const GROUPZ=[6.2,2.1,-6.2,-2.1];
+
+/* ================= STATE ================= */
+let stdKey='B', customOrder=null, order=STD.B.slice();
+let progress=0, target=0, playing=false, holdT=0, scrubbing=false;
+let labelsOn=true, hoverId=null, legendId=null;
+let testerB='same', testT=0, litPin=-1;
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================= THREE SETUP ================= */
+const stage=$('#stage');
+let renderer;
+try{
+  renderer=new THREE.WebGLRenderer({antialias:true});
+}catch(e){
+  stage.insertAdjacentHTML('beforeend','<div class="hud-card" style="position:absolute;left:16px;top:90px;right:16px">WebGL қолжетімсіз: браузерде 3D графиканы қосыңыз.</div>');
+  return;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.0;
+stage.prepend(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x141920);
+scene.fog=new THREE.Fog(0x141920,160,340);
+const camera=new THREE.PerspectiveCamera(34,1,0.5,900);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=.08;
+controls.minDistance=10; controls.maxDistance=240;
+controls.maxPolarAngle=Math.PI*0.62;
+
+// environment for metals & clear plastic
+(function(){
+  const pm=new THREE.PMREMGenerator(renderer);
+  const env=new THREE.Scene();
+  const sg=new THREE.SphereGeometry(50,32,16);
+  const pos=sg.attributes.position, cols=[];
+  for(let i=0;i<pos.count;i++){const y=pos.getY(i)/50;const c=new THREE.Color().setHSL(.58,.18,.06+.32*Math.max(0,y));cols.push(c.r,c.g,c.b);}
+  sg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+  env.add(new THREE.Mesh(sg,new THREE.MeshBasicMaterial({side:THREE.BackSide,vertexColors:true})));
+  const panel=(w,h,p,k,col)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(col||0xffffff).multiplyScalar(k),side:THREE.DoubleSide}));m.position.set(...p);m.lookAt(0,0,0);env.add(m);};
+  panel(40,12,[0,42,8],4); panel(10,26,[44,8,-10],2.4); panel(12,24,[-40,6,24],1.4,0xffe2b8); panel(30,8,[0,10,-45],1.2);
+  scene.environment=pm.fromScene(env,0.02).texture;
+})();
+
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x1a1e24,.55));
+const sun=new THREE.DirectionalLight(0xffffff,1.15); sun.position.set(30,60,40); scene.add(sun);
+const rim=new THREE.DirectionalLight(0x9db6ff,.45); rim.position.set(-40,20,-30); scene.add(rim);
+
+/* --- cutting mat (1 cm grid) --- */
+(function(){
+  const c=document.createElement('canvas');c.width=c.height=500;const x=c.getContext('2d');
+  x.fillStyle='#1a2128';x.fillRect(0,0,500,500);
+  x.strokeStyle='#232c35';x.lineWidth=1;
+  for(let i=0;i<=500;i+=20){x.beginPath();x.moveTo(i+.5,0);x.lineTo(i+.5,500);x.stroke();x.beginPath();x.moveTo(0,i+.5);x.lineTo(500,i+.5);x.stroke();}
+  x.strokeStyle='#2f3a45';x.lineWidth=2;
+  for(let i=0;i<=500;i+=100){x.beginPath();x.moveTo(i,0);x.lineTo(i,500);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(500,i);x.stroke();}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,8);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({map:t,roughness:.95,metalness:0}));
+  m.rotation.x=-Math.PI/2;m.position.set(10,-11,0);scene.add(m);
+})();
+
+/* ================= MATERIALS ================= */
+function stripeTex(hex){
+  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+  const img=x.createImageData(64,64);const col=new THREE.Color(hex);const w=new THREE.Color('#f2f1ea');
+  for(let yy=0;yy<64;yy++)for(let xx=0;xx<64;xx++){const on=((xx+yy)%64)<22;const cc=on?col:w;const k=(yy*64+xx)*4;
+    img.data[k]=cc.r*255;img.data[k+1]=cc.g*255;img.data[k+2]=cc.b*255;img.data[k+3]=255;}
+  x.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(18,1);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;
+}
+const wireMat={};
+IDS.forEach(id=>{
+  const c=COL[id];
+  wireMat[id]=new THREE.MeshPhysicalMaterial(Object.assign(c.striped?{color:0xffffff,map:stripeTex(c.hex)}:{color:new THREE.Color(c.hex)},{roughness:.42,clearcoat:.25,envMapIntensity:.35}));
+});
+const copperMat=new THREE.MeshStandardMaterial({color:0xd9824a,metalness:1,roughness:.28});
+const pvcTex=(function(){
+  const c=document.createElement('canvas');c.width=512;c.height=1024;const x=c.getContext('2d');
+  x.fillStyle='#eceeef';x.fillRect(0,0,512,1024);
+  x.fillStyle='#7d858e';x.font='600 30px "IBM Plex Mono", Consolas, monospace';x.textAlign='center';
+  [[450,0],[195,512]].forEach(([u,off])=>{x.save();x.translate(u,512+off*0);x.rotate(-Math.PI/2);x.fillText('CAT5e UTP 4PR 24AWG  ◆  TIA/EIA-568  ◆  305m',0,10);x.restore();});
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;
+})();
+function pvcMat(lenMM){const t=pvcTex.clone();t.needsUpdate=true;t.repeat.set(1,lenMM/40);return new THREE.MeshPhysicalMaterial({color:0xffffff,map:t,roughness:.55,clearcoat:.15,transparent:true});}
+const pvcInner=new THREE.MeshStandardMaterial({color:0x9ea5ad,roughness:.9,side:THREE.BackSide,transparent:true});
+const pvcRingMat=new THREE.MeshStandardMaterial({color:0xe6e8ea,roughness:.6,side:THREE.DoubleSide,transparent:true});
+
+/* ================= CABLE JACKET ================= */
+function jacketTube(len){
+  const g=new THREE.Group();
+  const outerG=new THREE.CylinderGeometry(CABLE_R,CABLE_R,len,48,1,true);outerG.rotateZ(-Math.PI/2);outerG.translate(-len/2,0,0);
+  const innerG=new THREE.CylinderGeometry(CABLE_IN,CABLE_IN,len,48,1,true);innerG.rotateZ(-Math.PI/2);innerG.translate(-len/2,0,0);
+  const mo=pvcMat(len), mi=pvcInner.clone(), mr=pvcRingMat.clone();
+  g.add(new THREE.Mesh(outerG,mo));g.add(new THREE.Mesh(innerG,mi));
+  const ringG=new THREE.RingGeometry(CABLE_IN,CABLE_R,48);ringG.rotateY(Math.PI/2);
+  const r1=new THREE.Mesh(ringG,mr);g.add(r1);
+  const r2=new THREE.Mesh(ringG,mr);r2.position.x=-len;g.add(r2);
+  g.userData.mats=[mo,mi,mr];
+  return g;
+}
+const jacket=jacketTube(170); jacket.position.x=JK; scene.add(jacket);
+const jacketPiece=jacketTube(20); jacketPiece.position.x=26; scene.add(jacketPiece);
+
+// stripper blade ring
+const stripRing=new THREE.Mesh(new THREE.TorusGeometry(CABLE_R+.25,.28,10,48),new THREE.MeshStandardMaterial({color:0xc9d1da,metalness:1,roughness:.2,transparent:true}));
+stripRing.rotation.y=Math.PI/2;stripRing.position.x=JK;scene.add(stripRing);
+const stripTool=new THREE.Group();
+(function(){const m=new THREE.MeshStandardMaterial({color:0x3a434e,metalness:.6,roughness:.4,transparent:true});
+  const a=new THREE.Mesh(new THREE.BoxGeometry(5,3,18),m);a.position.set(0,CABLE_R+2,0);stripTool.add(a);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(5,3,18),m);b.position.set(0,-CABLE_R-2,0);stripTool.add(b);
+  const h=new THREE.Mesh(new THREE.BoxGeometry(5,22,3),new THREE.MeshStandardMaterial({color:0x2f6fd6,roughness:.5,transparent:true}));h.position.set(0,0,-9.5);stripTool.add(h);
+  stripTool.userData.mats=[m,h.material];})();
+stripTool.position.x=JK;scene.add(stripTool);
+
+/* ================= WIRES ================= */
+const wires={};
+const capGeo=new THREE.CircleGeometry(WR,20), coreGeo=new THREE.CircleGeometry(.24,16);
+IDS.forEach(id=>{
+  const mesh=new THREE.Mesh(new THREE.BufferGeometry(),wireMat[id]);mesh.userData.id=id;scene.add(mesh);
+  const cap=new THREE.Mesh(capGeo,new THREE.MeshStandardMaterial({color:COL[id].striped?0xf2f1ea:new THREE.Color(COL[id].hex),roughness:.4}));
+  const core=new THREE.Mesh(coreGeo,copperMat);core.position.z=.01;cap.add(core);scene.add(cap);
+  wires[id]={mesh,cap,tmp:new Float32Array(N*3)};
+});
+const wireMeshes=IDS.map(id=>wires[id].mesh);
+
+const ss=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+const ease=t=>{t=Math.max(0,Math.min(1,t));return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+function twist(id,x){
+  const c=COL[id],p=c.pair,k=c.striped?0:1;
+  const phi=Math.PI/4+p*Math.PI/2+x*.025;
+  const cy=1.35*Math.cos(phi),cz=1.35*Math.sin(phi);
+  const pitch=[11,13,15,17][p];
+  const th=x*2*Math.PI/pitch+k*Math.PI+p;
+  return [x,cy+.5*Math.cos(th),cz+.5*Math.sin(th)];
+}
+function buildPath(id,mode,tip){
+  const a=new Float32Array(N*3);const idx=IDS.indexOf(id);const slot=order.indexOf(id);
+  for(let j=0;j<N;j++){
+    const x=X0+(tip-X0)*j/(N-1);let [px,py,pz]=twist(id,x);
+    if(mode!=='twist'){
+      const span=mode==='fan'?7:5;const s=clamp((x-JK)/span,0,1),e=ss(s);
+      let ty,tz;
+      if(mode==='fan'){tz=GROUPZ[COL[id].pair]+(COL[id].striped?.62:-.62);ty=.3*Math.sin(x*1.1+idx*1.7)*ss((x-JK-3)/4);}
+      else{tz=(slot-3.5)*PITCH;ty=BULGE[id]*Math.sin(Math.PI*s);}
+      py=lerp(py,ty,e);pz=lerp(pz,tz,e);
+    }
+    a[j*3]=px;a[j*3+1]=py;a[j*3+2]=pz;
+  }
+  return a;
+}
+let K=null;
+function computeK(){
+  K={tw:{},fan:{},row:{},trim:{}};
+  IDS.forEach(id=>{
+    K.tw[id]=buildPath(id,'twist',26);
+    K.fan[id]=buildPath(id,'fan',26.5+JIT[id]*.6);
+    K.row[id]=buildPath(id,'row',26.3+JIT[id]);
+    K.trim[id]=buildPath(id,'row',TRIM);
+  });
+  buildCutPieces();
+  wireKey=null;
+}
+let wireKey=null;
+const _v=[];for(let j=0;j<N;j++)_v.push(new THREE.Vector3());
+function setWire(id,arr){
+  const w=wires[id];
+  for(let j=0;j<N;j++)_v[j].set(arr[j*3],arr[j*3+1],arr[j*3+2]);
+  const curve=new THREE.CatmullRomCurve3(_v);
+  const g=new THREE.TubeGeometry(curve,240,WR,10,false);
+  w.mesh.geometry.dispose();w.mesh.geometry=g;
+  const tip=_v[N-1],prev=_v[N-2];
+  w.cap.position.copy(tip);
+  w.cap.lookAt(tip.x*2-prev.x,tip.y*2-prev.y,tip.z*2-prev.z);
+}
+function updateWires(p){
+  let key;
+  if(p<=1)key=1;else if(p<3)key=Math.round(p*400)/400;else if(p<3.45)key=3;else key=4;
+  if(key===wireKey)return;wireKey=key;
+  IDS.forEach(id=>{
+    let arr;
+    if(key<=1)arr=K.tw[id];
+    else if(key<2){arr=wires[id].tmp;const A=K.tw[id],B=K.fan[id],t=ease(key-1);for(let i=0;i<arr.length;i++)arr[i]=A[i]+(B[i]-A[i])*t;}
+    else if(key<3){arr=wires[id].tmp;const A=K.fan[id],B=K.row[id],t=ease(key-2);for(let i=0;i<arr.length;i++)arr[i]=A[i]+(B[i]-A[i])*t;}
+    else if(key===3)arr=K.row[id];
+    else arr=K.trim[id];
+    setWire(id,arr);
+  });
+}
+
+/* cut-off ends + cutter blade */
+const cutGroup=new THREE.Group();scene.add(cutGroup);
+function buildCutPieces(){
+  while(cutGroup.children.length){const c=cutGroup.children.pop();c.geometry.dispose();c.material.dispose();}
+  IDS.forEach(id=>{
+    const tip=26.3+JIT[id],L=tip-TRIM;const g=new THREE.CylinderGeometry(WR,WR,L,12);g.rotateZ(-Math.PI/2);
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:COL[id].striped?0xf2f1ea:new THREE.Color(COL[id].hex),roughness:.4,transparent:true}));
+    m.userData.base=new THREE.Vector3(TRIM+L/2,0,(order.indexOf(id)-3.5)*PITCH);m.userData.k=IDS.indexOf(id);
+    cutGroup.add(m);
+  });
+}
+const cutter=new THREE.Group();
+(function(){const m=new THREE.MeshStandardMaterial({color:0xd4dae2,metalness:1,roughness:.18,transparent:true});
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.35,7,15),m);b.position.y=3.5;cutter.add(b);
+  const h=new THREE.Mesh(new THREE.BoxGeometry(3,3,15),new THREE.MeshStandardMaterial({color:0x2f6fd6,roughness:.5,transparent:true}));h.position.set(1.4,8,0);cutter.add(h);
+  cutter.userData.mats=[m,h.material];})();
+cutter.position.x=TRIM+.18;scene.add(cutter);
+
+/* ================= RJ-45 CONNECTOR ================= */
+const conn=new THREE.Group();scene.add(conn);
+const clearMat=new THREE.MeshPhysicalMaterial({color:0xe8f3ff,roughness:.06,metalness:0,clearcoat:1,clearcoatRoughness:.05,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide});
+const clearMat2=clearMat.clone();clearMat2.opacity=.32;
+(function(){
+  const s=new THREE.Shape();const w=11.7,h=6.6,r=.9,x0=-w/2,y0=-h/2;
+  s.moveTo(x0+r,y0);s.lineTo(x0+w-r,y0);s.quadraticCurveTo(x0+w,y0,x0+w,y0+r);s.lineTo(x0+w,y0+h-r);s.quadraticCurveTo(x0+w,y0+h,x0+w-r,y0+h);
+  s.lineTo(x0+r,y0+h);s.quadraticCurveTo(x0,y0+h,x0,y0+h-r);s.lineTo(x0,y0+r);s.quadraticCurveTo(x0,y0,x0+r,y0);
+  const hole=new THREE.Path();const hr=CABLE_R+.15;hole.absarc(0,.1,hr,0,Math.PI*2,true);
+  // body: rear section with cable hole + solid front section
+  const rear=new THREE.ExtrudeGeometry((()=>{const s2=s.clone();s2.holes=[hole];return s2;})(),{depth:8,bevelEnabled:false,curveSegments:8});
+  rear.rotateY(-Math.PI/2);rear.translate(8,-.1,0);
+  const front=new THREE.ExtrudeGeometry(s,{depth:13.5,bevelEnabled:false,curveSegments:8});
+  front.rotateY(-Math.PI/2);front.translate(21.5,-.1,0);
+  [rear,front].forEach(g=>{
+    const m=new THREE.Mesh(g,clearMat);m.renderOrder=5;conn.add(m);
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:0xcfe3f5,transparent:true,opacity:.35}));conn.add(e);
+  });
+  // wire channel dividers
+  for(let k=0;k<=8;k++){
+    const d=new THREE.Mesh(new THREE.BoxGeometry(9.6,1.1,.12),clearMat2);d.position.set(15.9,0,(k-4)*PITCH);d.renderOrder=6;conn.add(d);
+  }
+  // latch (clip) on the bottom
+  const latch=new THREE.Group();latch.position.set(18.5,-3.4,0);
+  const lb=new THREE.Mesh(new THREE.BoxGeometry(14,.9,6.2),clearMat2);lb.position.set(-7,-.45,0);latch.add(lb);
+  for(let i=0;i<3;i++){const rb=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,6.2),clearMat2);rb.position.set(-13.2+i*1,-1.1,0);latch.add(rb);}
+  [-3.6,3.6].forEach(z=>{const sh=new THREE.Mesh(new THREE.BoxGeometry(1.4,1.2,1),clearMat2);sh.position.set(-6.5,-1.1,z);latch.add(sh);});
+  latch.rotation.z=.15;latch.traverse(o=>{if(o.isMesh)o.renderOrder=6;});conn.add(latch);
+  const le=new THREE.LineSegments(new THREE.EdgesGeometry(lb.geometry),new THREE.LineBasicMaterial({color:0xcfe3f5,transparent:true,opacity:.35}));le.position.copy(lb.position);latch.add(le);
+})();
+// strain-relief wedge
+const wedge=new THREE.Mesh(new THREE.BoxGeometry(4,1,6),clearMat2.clone());wedge.material.opacity=.45;wedge.renderOrder=6;
+wedge.position.set(5,WEDGE_TOP_PRE-.5,0);conn.add(wedge);
+// gold contacts
+const goldBase=new THREE.MeshStandardMaterial({color:0xffc94d,metalness:.75,roughness:.28,emissive:0x000000,envMapIntensity:1.6});
+const contactGeo=(function(){
+  const s=new THREE.Shape();
+  s.moveTo(-1.2,3.8);s.lineTo(1.2,3.8);s.lineTo(1.2,.6);s.lineTo(.85,.6);s.lineTo(.6,0);s.lineTo(.35,.6);s.lineTo(-.35,.6);s.lineTo(-.6,0);s.lineTo(-.85,.6);s.lineTo(-1.2,.6);s.lineTo(-1.2,3.8);
+  const g=new THREE.ExtrudeGeometry(s,{depth:.3,bevelEnabled:false});g.translate(0,0,-.15);return g;
+})();
+const contacts=[];
+for(let i=0;i<8;i++){
+  const m=new THREE.Mesh(contactGeo,goldBase.clone());m.position.set(17.6,.75,(i-3.5)*PITCH);conn.add(m);contacts.push(m);
+}
+
+/* ================= CRIMPER ================= */
+const tool=new THREE.Group();scene.add(tool);
+const toolMats=[];
+function tm(o){const m=new THREE.MeshStandardMaterial(Object.assign({transparent:true},o));toolMats.push(m);return m;}
+const steel=tm({color:0x4a525c,metalness:.85,roughness:.32}), steelLight=tm({color:0x8d969f,metalness:1,roughness:.25}), grip=tm({color:0xc23a2e,roughness:.65});
+(function(){
+  const die=new THREE.Mesh(new THREE.BoxGeometry(24,3.8,15),steel);die.position.set(11,-8.1,0);tool.add(die);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(24,22,2.2),steel);back.position.set(11,0,-8.7);tool.add(back);
+  [-1.6,23.6].forEach(x=>{const rod=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,20,16),steelLight);rod.position.set(x,0,-6);tool.add(rod);});
+})();
+const ram=new THREE.Group();tool.add(ram);
+(function(){
+  const b=new THREE.Mesh(new THREE.BoxGeometry(22,3.2,11.4),steelLight);b.position.set(11.2,1.6,0);ram.add(b);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(24,2.4,15),steel);top.position.set(11,4.4,-1.6);ram.add(top);
+})();
+function handle(y,dir){
+  const g=new THREE.Group();g.position.set(11,y,-9.8);
+  const bar=new THREE.Mesh(new THREE.BoxGeometry(4,1.8,22),steel);bar.position.set(0,0,-11);g.add(bar);
+  const gr=new THREE.Mesh(new THREE.BoxGeometry(4.8,2.6,30),grip);gr.position.set(0,0,-36);g.add(gr);
+  g.userData.dir=dir;tool.add(g);return g;
+}
+const hUp=handle(6,1), hDn=handle(-9,-1);
+
+/* ================= LABELS ================= */
+const labelLayer=$('#labels');
+const _w=new THREE.Vector3();
+const LABELS=[
+  {t:'ПВХ қабық',               pos:()=>_w.set(-8,CABLE_R+.3,0), on:p=>true},
+  {t:'Бұралған жұптар',         pos:()=>_w.set(17,2.3,1.5),      on:p=>p>.6&&p<1.6},
+  {t:'Стриппер',                pos:()=>_w.set(JK,CABLE_R+3.6,0),  on:p=>p>0.02&&p<.5},
+  {t:()=>'Сымдар '+stdLabel()+' ретімен', pos:()=>_w.set(23,1.4,0), on:p=>p>2.6&&p<3.3},
+  {t:'Кесу сызығы',             pos:()=>_w.set(TRIM,7.5,0),      on:p=>p>3.02&&p<3.5},
+  {t:'RJ-45 (8P8C) коннектор',  pos:()=>conn.localToWorld(_w.set(11,3.3,5.9)), on:p=>true},
+  {t:'Алтын контактілер',       pos:()=>conn.localToWorld(_w.set(20,1.5,5.9)), on:p=>p<4.5},
+  {t:'Ысырма (бекіткіш)',       pos:()=>conn.localToWorld(_w.set(7,-5.5,3.1)), on:p=>true},
+  {t:'Қысқыш сына',             pos:()=>conn.localToWorld(_w.set(5,3.9,-3)), on:p=>p>3.9&&(p<5.1||p>6.4)},
+  {t:'Кримпер',                 pos:()=>_w.set(11,7.5,6),        on:p=>p>5.12&&p<6.3}
+];
+for(let i=0;i<8;i++)LABELS.push({t:String(i+1),cls:'pin',pos:()=>conn.localToWorld(_w.set(17.6,contacts[i].position.y+4.4,(i-3.5)*PITCH)),on:p=>p>4.6&&(p<5.1||p>6.35)});
+LABELS.forEach(L=>{L.el=document.createElement('div');L.el.className='lbl'+(L.cls?' '+L.cls:'');L.el.textContent=typeof L.t==='function'?L.t():L.t;labelLayer.appendChild(L.el);});
+function updateLabels(){
+  const W=stage.clientWidth,H=stage.clientHeight;
+  LABELS.forEach(L=>{
+    if(typeof L.t==='function'){const s=L.t();if(L.el.textContent!==s)L.el.textContent=s;}
+    const v=L.pos().clone().project(camera);
+    const vis=labelsOn&&L.on(progress)&&v.z<1&&v.z>-1;
+    L.el.classList.toggle('hidden',!vis);
+    if(vis)L.el.style.left=0,L.el.style.transform=`translate(${(v.x*.5+.5)*W}px,${(-v.y*.5+.5)*H}px) translate(-50%,${L.cls?'-120%':'-130%'})`;
+  });
+}
+
+/* ================= SCENE STATE FROM PROGRESS ================= */
+function setOpacity(mats,o){mats.forEach(m=>{m.opacity=o;m.depthWrite=o>.98;});}
+function ramBottom(p){
+  if(p<=5||p>=6)return RAM_UP;const f=p-5;
+  if(f<.22)return RAM_UP;
+  if(f<.6)return lerp(RAM_UP,RAM_DOWN,ease((f-.22)/.38));
+  if(f<.85)return lerp(RAM_DOWN,RAM_UP,ease((f-.6)/.25));
+  return RAM_UP;
+}
+function applyState(p){
+  updateWires(p);
+  // jacket piece removal
+  const f1=clamp(p,0,1);
+  const slide=ease((f1-.35)/.65);
+  jacketPiece.position.x=26+slide*34;
+  const pieceOp=p>=1?0:1-clamp((f1-.5)/.5,0,1);
+  jacketPiece.visible=pieceOp>0.01;setOpacity(jacketPiece.userData.mats,pieceOp);
+  // stripper
+  const stOp=p>0&&p<.5?Math.min(1,p/.06,(.5-p)/.12):0;
+  stripTool.visible=stripRing.visible=stOp>.01;
+  setOpacity(stripTool.userData.mats,stOp);stripRing.material.opacity=stOp;
+  stripTool.rotation.x=stripRing.rotation.x=p*28;
+  // cutter + falling ends
+  const fc=p-3;
+  if(fc>0&&fc<.62){cutter.visible=true;const y=fc<.42?lerp(10,-.6,ease(fc/.42)):lerp(-.6,12,ease((fc-.42)/.2));cutter.position.y=y;setOpacity(cutter.userData.mats,fc<.42?Math.min(1,fc/.08):1-ease((fc-.42)/.2));}
+  else cutter.visible=false;
+  cutGroup.children.forEach(m=>{
+    if(fc>=.45&&fc<1){const t=(fc-.45)/.55;m.visible=true;const b=m.userData.base;m.position.set(b.x+t*2.5,-t*t*10,b.z+(m.userData.k-3.5)*t*.4);m.rotation.set(t*(m.userData.k%2?1:-1),0,-t*1.4);m.material.opacity=1-t*t;}
+    else m.visible=false;
+  });
+  // connector slide
+  conn.position.x=p<4?CONN_OFF:p<5?CONN_OFF*(1-ease(p-4)):0;
+  // crimp
+  const rb=ramBottom(p);
+  const minRam=p>=5.6?RAM_DOWN:rb;
+  const push=p>=6?1.2:clamp(CONTACT_TOP_PRE-minRam,0,1.2);
+  const wpush=p>=6?.45:clamp(WEDGE_TOP_PRE-minRam,0,.45);
+  contacts.forEach(c=>c.position.y=.75-push);
+  wedge.position.y=WEDGE_TOP_PRE-.5-wpush;
+  ram.position.y=rb;
+  const open=(rb-RAM_DOWN)/(RAM_UP-RAM_DOWN);
+  hUp.rotation.x=.08+.32*open;hDn.rotation.x=-(.08+.32*open);
+  let top=0;
+  if(p>5&&p<6.6){const f=p-5;top=f<.2?ease(f/.2):f<1?1:1-ease((f-1)/.6);}
+  tool.visible=top>.01;tool.position.z=-(1-top)*28;setOpacity(toolMats,top);
+  // contact glow from tester
+  contacts.forEach((c,i)=>{const on=i===litPin&&p>=6;c.material.emissive.setHex(on?0x3cff9a:0);c.material.emissiveIntensity=on?.9:0;});
+  // highlight
+  IDS.forEach(id=>{wireMat[id].emissive.setHex((id===hoverId||id===legendId)?0x3a3a3a:0);});
+}
+
+/* ================= CAMERA ================= */
+const VIEWS=[
+  {p:[40,34,92],t:[28,-1,0]},
+  {p:[22,26,46],t:[12,0,0]},
+  {p:[24,30,40],t:[14,0,0]},
+  {p:[18,40,30],t:[15,0,0]},
+  {p:[30,34,36],t:[17,0,0]},
+  {p:[38,26,44],t:[13,-1,0]},
+  {p:[44,30,84],t:[10,-3,-8]},
+  {p:[40,36,34],t:[14,0,0]}
+];
+let camTween=null;
+function viewFor(i){
+  const v=VIEWS[i];const t=new THREE.Vector3(...v.t),p=new THREE.Vector3(...v.p);
+  const a=camera.aspect;const k=a<1.2?Math.min(2.1,1.25/a+.2):1;
+  return {p:t.clone().add(p.sub(t).multiplyScalar(k)),t};
+}
+function flyTo(i,instant){
+  const v=viewFor(i);
+  if(instant||reduceMotion){camera.position.copy(v.p);controls.target.copy(v.t);camTween=null;return;}
+  camTween={k:0,p0:camera.position.clone(),t0:controls.target.clone(),p1:v.p,t1:v.t};
+}
+controls.addEventListener('start',()=>{camTween=null;});
+
+/* ================= UI ================= */
+const stepsEl=$('#steps');
+STEPS.forEach((s,i)=>{
+  const li=document.createElement('li');
+  li.innerHTML=`<button type="button"><span class="st">${s.t}</span><span class="sd">${s.d}</span><span class="note">${s.n}</span></button>`;
+  li.querySelector('button').addEventListener('click',()=>{playing=false;goTo(i);});
+  stepsEl.appendChild(li);
+});
+let shownStep=-1;
+function curStep(){return clamp(Math.ceil(progress-1e-3),0,7);}
+function refreshSteps(){
+  const s=curStep();if(s===shownStep)return;shownStep=s;
+  [...stepsEl.children].forEach((li,i)=>{li.className=i===s?'active':i<s?'done':'';});
+  $('#hudStep').textContent='Қадам '+s+' / 7';$('#hudTitle').textContent=STEPS[s].t;
+  if(s===7&&progress>6.5)testT=0;
+}
+function stdLabel(){return stdKey==='C'?'өз ретіңіз':'T568'+stdKey;}
+function swatch(id){const c=COL[id];return c.striped?`repeating-linear-gradient(135deg,var(--c-w) 0 4px,${c.hex} 4px 8px)`:c.hex;}
+function renderPinout(){
+  $('#pinoutTitle').textContent=(stdKey==='C'?'Өз ретіңіз':'T568'+stdKey+' түстер реті');
+  $('#hudStd').textContent=stdKey==='C'?'Өз ретім':'T568'+stdKey;
+  const tb=$('#pinout');tb.innerHTML='';
+  order.forEach((id,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="n">${i+1}</td><td><span class="sw" style="background:${swatch(id)}"></span>${COL[id].name}</td><td>${PAIR_SHORT[COL[id].pair]}</td><td class="f">${FUNC[i]}</td>`;
+    tr.addEventListener('mouseenter',()=>legendId=id);tr.addEventListener('mouseleave',()=>legendId=null);
+    tb.appendChild(tr);
+  });
+}
+function setStandard(k){
+  stdKey=k;order=(k==='C'?customOrder:STD[k]).slice();
+  document.querySelectorAll('#stdSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.std===k));
+  computeK();renderPinout();renderTester();
+}
+document.querySelectorAll('#stdSeg button').forEach(b=>b.addEventListener('click',()=>setStandard(b.dataset.std)));
+
+// tabs
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['steps','practice','tester'].forEach(t=>$('#pane-'+t).hidden=t!==b.dataset.tab);
+}));
+
+// transport
+function goTo(i,noFly){target=clamp(i,0,7);if(!noFly)flyTo(target);}
+$('#btnNext').addEventListener('click',()=>{playing=false;goTo(Math.floor(progress+1e-3)+1);});
+$('#btnPrev').addEventListener('click',()=>{playing=false;goTo(Math.ceil(progress-1e-3)-1);});
+$('#btnPlay').addEventListener('click',()=>{
+  if(playing){playing=false;target=progress;return;}
+  if(progress>=7-1e-3){progress=0;target=0;wireKey=null;flyTo(0,true);}
+  playing=true;holdT=.3;
+});
+const scrub=$('#scrub');
+scrub.addEventListener('input',()=>{playing=false;scrubbing=true;progress=target=scrub.value/100;});
+scrub.addEventListener('change',()=>{scrubbing=false;});
+$('#btnLabels').addEventListener('click',e=>{labelsOn=!labelsOn;e.currentTarget.setAttribute('aria-pressed',labelsOn);});
+$('#btnCam').addEventListener('click',()=>flyTo(curStep()));
+function refreshPlay(){
+  $('#playText').textContent=playing?'Тоқтату':'Ойнату';
+  $('#icoPlay').innerHTML=playing?'<path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/>':'<path d="M4 2.5v11l9.5-5.5z"/>';
+}
+
+/* ---- practice ---- */
+let prac=new Array(8).fill(null), pracStd='B';
+function renderPractice(marks){
+  const slots=$('#slots');slots.innerHTML='';
+  prac.forEach((id,i)=>{
+    const b=document.createElement('button');b.type='button';b.className='slot'+(id?' filled':'')+(marks?(marks[i]?' right':' wrong'):'');
+    b.setAttribute('aria-label',(i+1)+'-пин: '+(id?COL[id].name:'бос'));
+    b.innerHTML=`<span>${i+1}</span><span class="bar" style="background:${id?swatch(id):'transparent'}"></span><span>${id?'×':''}</span>`;
+    b.addEventListener('click',()=>{if(prac[i]){prac[i]=null;renderPractice();}});
+    slots.appendChild(b);
+  });
+  const pal=$('#palette');pal.innerHTML='';
+  IDS.forEach(id=>{
+    const b=document.createElement('button');b.type='button';b.className='chip';b.disabled=prac.includes(id);
+    b.innerHTML=`<span class="sw" style="background:${swatch(id)}"></span>${COL[id].name}`;
+    b.addEventListener('click',()=>{const k=prac.indexOf(null);if(k>=0){prac[k]=id;renderPractice();}});
+    pal.appendChild(b);
+  });
+  const full=!prac.includes(null);
+  $('#pracApply').disabled=!full;
+  if(!marks){const m=$('#pracMsg');m.className='msg';m.textContent=full?'Барлық сым орнында. «Тексеру» батырмасын басыңыз.':(8-prac.filter(Boolean).length)+' сым қалды.';}
+}
+document.querySelectorAll('#pracSeg button').forEach(b=>b.addEventListener('click',()=>{
+  pracStd=b.dataset.std;document.querySelectorAll('#pracSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderPractice();
+}));
+$('#pracCheck').addEventListener('click',()=>{
+  const ref=STD[pracStd];const marks=prac.map((id,i)=>id===ref[i]);const ok=marks.filter(Boolean).length;
+  const m=$('#pracMsg');
+  if(prac.includes(null)){renderPractice(marks.map((x,i)=>prac[i]?x:false));m.className='msg warn';m.textContent='Әлі бос ұяшықтар бар. Нәтиже: '+ok+' / 8.';return;}
+  renderPractice(marks);
+  if(ok===8){m.className='msg ok';m.textContent='Өте жақсы! 8 / 8 — T568'+pracStd+' стандартына толық сәйкес.';}
+  else{m.className='msg bad';m.textContent=ok+' / 8 дұрыс. Қызыл ұяшықтарды түзетіңіз немесе «3D модельге қолданып», қатенің салдарын тестерден көріңіз.';}
+});
+$('#pracClear').addEventListener('click',()=>{prac.fill(null);renderPractice();});
+$('#pracApply').addEventListener('click',()=>{
+  customOrder=prac.slice();const cb=$('#stdSeg button[data-std="C"]');cb.disabled=false;cb.title='Жаттығуда жиналған рет';
+  setStandard('C');playing=false;if(progress<3)goTo(3);
+  const m=$('#pracMsg');m.className='msg';m.textContent='Сіздің ретіңіз 3D модельге қолданылды. Енді «LAN-тестер» бетінде нәтижесін тексеріңіз.';
+});
+
+/* ---- tester ---- */
+const ledsA=$('#ledsA'),ledsB=$('#ledsB');
+function mkLeds(el){el.innerHTML='';const arr=[];for(let i=0;i<9;i++){const d=document.createElement('div');d.innerHTML=`<div class="led"></div>${i<8?i+1:'G'}`;el.appendChild(d);arr.push(d.firstChild);}return arr;}
+const LA=mkLeds(ledsA),LB=mkLeds(ledsB);
+document.querySelectorAll('#testSeg button').forEach(b=>b.addEventListener('click',()=>{
+  testerB=b.dataset.b;document.querySelectorAll('#testSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));testT=0;renderTester();
+}));
+function analyze(){
+  const A=order,B=testerB==='same'?order:STD[testerB];
+  const map=A.map(id=>B.indexOf(id));
+  const CROSS=[2,5,0,3,4,1,6,7];
+  const straight=map.every((m,i)=>m===i), cross=map.every((m,i)=>m===CROSS[i]);
+  const pairsOk=[[0,1],[2,5],[3,4],[6,7]].every(([a,b])=>COL[A[a]].pair===COL[A[b]].pair);
+  return {A,B,map,straight,cross,pairsOk,wrong:map.filter((m,i)=>m!==i).length};
+}
+function renderTester(){
+  const r=analyze();const crimped=progress>=6;
+  const svg=$('#wiremap');const y=i=>22+i*22;let h='';
+  h+=`<text x="40" y="12" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle">А ұшы</text><text x="240" y="12" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle">B ұшы</text>`;
+  r.A.forEach((id,i)=>{
+    const j=r.map[i];const c=COL[id];const lit=i===litPin;
+    const d=`M52 ${y(i)} C 140 ${y(i)}, 140 ${y(j)}, 228 ${y(j)}`;
+    h+=`<path d="${d}" fill="none" stroke="${c.hex}" stroke-width="${lit?5:3}" stroke-linecap="round" opacity="${litPin<0||lit?1:.45}"/>`;
+    if(c.striped)h+=`<path d="${d}" fill="none" stroke="var(--c-w)" stroke-width="${lit?5:3}" stroke-dasharray="4 4" opacity="${litPin<0||lit?1:.45}"/>`;
+  });
+  for(let i=0;i<8;i++){
+    h+=`<circle cx="40" cy="${y(i)}" r="8" fill="var(--raise)" stroke="var(--line)"/><text x="40" y="${y(i)+3.5}" fill="var(--brass)" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle">${i+1}</text>`;
+    h+=`<circle cx="240" cy="${y(i)}" r="8" fill="var(--raise)" stroke="var(--line)"/><text x="240" y="${y(i)+3.5}" fill="var(--brass)" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle">${i+1}</text>`;
+  }
+  svg.innerHTML=h;
+  const m=$('#testMsg');
+  if(!crimped){m.className='msg warn';m.textContent='Байланыс жоқ: коннектор әлі қысылмаған, контактілер сымға тимеген. 6-қадамға дейін өтіңіз.';}
+  else if(r.straight&&r.pairsOk){m.className='msg ok';m.textContent='Тура кабель (straight-through): 1→1 … 8→8. Компьютерді коммутаторға немесе роутерге қосуға арналған.';}
+  else if(r.straight){m.className='msg warn';m.textContent='Шамдар 1→1 … 8→8 ретімен жанады, бірақ жұптар бұзылған (split pair). Тестер мұны көрмейді, ал желіде кедергі көбейіп, жылдамдық төмендейді. Стандарт бойынша қайта қысыңыз.';}
+  else if(r.cross&&r.pairsOk){m.className='msg ok';m.textContent='Кросс-кабель (crossover): 1↔3, 2↔6. Екі компьютерді коммутаторсыз тікелей жалғауға арналған.';}
+  else{m.className='msg bad';m.textContent='Қате жалғау: '+r.wrong+' сым басқа пинге түскен. Коннекторды кесіп тастап, қайта қысыңыз.';}
+  return r;
+}
+let lastLit=-2;
+function tickTester(dt){
+  const visible=!$('#pane-tester').hidden||curStep()===7;
+  if(!visible){if(litPin!==-1){litPin=-1;}return;}
+  testT+=dt;const k=Math.floor(testT/.55)%10;const lit=k<8?k:-1;
+  if(lit===lastLit)return;lastLit=lit;litPin=lit;
+  const r=renderTester();const crimped=progress>=6;
+  LA.forEach((l,i)=>l.className='led'+((i===lit)||(i===8&&lit>=0)?' on':''));
+  LB.forEach((l,i)=>{let c='led';if(crimped&&lit>=0){if(i===8)c+=' on';else if(i===r.map[lit])c+=(r.map[lit]===lit||(testerB!=='same'&&r.cross&&r.pairsOk))?' on':' err';}l.className=c;});
+}
+
+/* ================= HOVER ================= */
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),tip=$('#tip');
+renderer.domElement.addEventListener('pointermove',e=>{
+  const r=renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(mouse,camera);
+  const hit=ray.intersectObjects(wireMeshes,false)[0];
+  hoverId=hit?hit.object.userData.id:null;
+  if(hoverId){const pin=order.indexOf(hoverId)+1;tip.hidden=false;tip.textContent=`${COL[hoverId].name} · ${pin}-пин · ${PAIR_NAME[COL[hoverId].pair]}`;tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';}
+  else tip.hidden=true;
+});
+renderer.domElement.addEventListener('pointerleave',()=>{hoverId=null;tip.hidden=true;});
+
+/* ================= RESIZE & LOOP ================= */
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(stage);resize();
+
+computeK();renderPinout();renderPractice();renderTester();
+flyTo(0,true);
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(playing){
+    if(Math.abs(progress-target)<1e-4){
+      if(target>=7){playing=false;}
+      else{holdT-=dt;if(holdT<=0){goTo(Math.round(target)+1);holdT=1.1;}}
+    }
+  }
+  if(!scrubbing&&progress!==target){
+    const dir=Math.sign(target-progress);
+    const back=dir<0&&Math.abs(target-progress)>1;
+    let sp=(progress>5&&progress<6&&dir>0)?.42:.6;if(back)sp=2.4;if(reduceMotion)sp=50;
+    progress+=dir*sp*dt;
+    if((dir>0&&progress>target)||(dir<0&&progress<target))progress=target;
+  }
+  if(!scrubbing)scrub.value=Math.round(progress*100);
+  refreshPlay();refreshSteps();
+  if(camTween){camTween.k=Math.min(1,camTween.k+dt/1.4);const e=ease(camTween.k);
+    camera.position.lerpVectors(camTween.p0,camTween.p1,e);controls.target.lerpVectors(camTween.t0,camTween.t1,e);if(camTween.k>=1)camTween=null;}
+  tickTester(dt);
+  applyState(progress);
+  controls.update();
+  renderer.render(scene,camera);
+  updateLabels();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.rj45={seek:(p,fly)=>{playing=false;progress=target=p;if(fly!==false)flyTo(clamp(Math.ceil(p-1e-3),0,7),true);}};
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,1521 @@
+<!doctype html>
+<html lang="kk" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ДК құрылымы 3D</title>
+<meta name="description" content="Дербес компьютердің интерактивті 3D моделі: бөлшектері, құрастырылуы және жұмыс істеу принципі.">
+<style>
+:root{
+  --bg1:#f5f6f8; --bg2:#d3d7de; --panel:rgba(255,255,255,.88); --panel-solid:#ffffff;
+  --text:#14171c; --muted:#5d6472; --line:rgba(18,22,30,.10); --chip:rgba(18,22,30,.06); --chip-hover:rgba(18,22,30,.11);
+  --accent:#1f6fff; --accent-soft:rgba(31,111,255,.12); --ok:#178a4c; --bad:#cf3434; --warn:#c77d00;
+  --shadow:0 12px 32px rgba(20,25,35,.14),0 2px 6px rgba(20,25,35,.06); --radius:14px;
+}
+:root[data-theme="dark"]{
+  --bg1:#2b2f37; --bg2:#0c0e12; --panel:rgba(22,24,29,.88); --panel-solid:#16181d;
+  --text:#eceef2; --muted:#9aa2b0; --line:rgba(255,255,255,.09); --chip:rgba(255,255,255,.07); --chip-hover:rgba(255,255,255,.13);
+  --accent:#4d8dff; --accent-soft:rgba(77,141,255,.18); --ok:#3ccf7f; --bad:#ff6b6b; --warn:#ffb340;
+  --shadow:0 12px 32px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--text);background:var(--bg2);overflow:hidden;-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.45}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh;height:100dvh}
+/* top bar */
+.topbar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel-solid);border-bottom:1px solid var(--line);z-index:20}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#1f6fff,#18b4c9);display:grid;place-items:center;color:#fff;flex:none}
+.brand h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{margin:0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-actions{display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--chip);padding:8px 12px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{background:var(--chip-hover)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:transparent;color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.icon-btn{width:36px;height:36px;padding:0;justify-content:center}
+.icon-btn svg{width:18px;height:18px}
+.power{font-weight:600}
+.power .dot{width:9px;height:9px;border-radius:50%;background:#8b93a1;box-shadow:0 0 0 3px rgba(139,147,161,.2)}
+.power.on .dot{background:#2bd46f;box-shadow:0 0 0 3px rgba(43,212,111,.25),0 0 10px #2bd46f}
+.only-mobile{display:none}
+/* layout */
+.layout{display:grid;grid-template-columns:360px 1fr;min-height:0}
+.sidebar{background:var(--panel-solid);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:15}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:transparent;padding:8px 4px;border-radius:9px;cursor:pointer;color:var(--muted);font-size:12.5px;font-weight:600}
+.tabs button.active{background:var(--accent-soft);color:var(--accent)}
+.tab{display:none;overflow:auto;padding:14px 14px 24px;min-height:0;flex:1}
+.tab.active{display:block}
+.tab h2{font-size:15px;margin:4px 0 8px}
+.tab h3{font-size:13px;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tab p{margin:6px 0}
+.muted{color:var(--muted)}
+.part-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.part-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;border:1px solid transparent;background:transparent;cursor:pointer;text-align:left;width:100%}
+.part-item:hover{background:var(--chip)}
+.part-item.active{background:var(--accent-soft);border-color:var(--accent)}
+.part-item .dot{width:10px;height:10px;border-radius:3px;flex:none}
+.part-item .nm{font-weight:600;font-size:13.5px}
+.part-item .ct{font-size:11.5px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.legend span{font-size:11.5px;padding:3px 8px;border-radius:20px;background:var(--chip);display:inline-flex;align-items:center;gap:5px}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+/* build tab */
+.progress{height:6px;border-radius:6px;background:var(--chip);overflow:hidden;margin:8px 0 4px}
+.progress>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#18b4c9);width:0;transition:width .4s}
+.step-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--chip);margin-top:8px}
+.step-card .num{font-size:12px;color:var(--accent);font-weight:700}
+.step-card h4{margin:2px 0 6px;font-size:15px}
+.tip{margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--accent-soft);font-size:12.5px}
+.step-ctrl{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.step-ctrl .btn{flex:1;justify-content:center}
+.step-list{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-direction:column;gap:2px}
+.step-list li button{width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:13px}
+.step-list li button:hover{background:var(--chip)}
+.step-list li.done button{color:var(--muted)}
+.step-list li.cur button{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.step-list .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--chip);flex:none}
+.step-list li.done .n{background:var(--ok);color:#fff}
+.step-list li.cur .n{background:var(--accent);color:#fff}
+/* how tab */
+.flow{display:grid;grid-template-columns:1fr;gap:6px;margin:10px 0}
+.flow .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.node{padding:6px 10px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--chip);cursor:pointer}
+.node:hover{border-color:var(--accent)}
+.arr{color:var(--muted);font-size:13px}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card ul{margin:6px 0 0;padding-left:18px}
+.card li{margin:3px 0}
+/* quiz */
+.q-opts{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.q-opts button{text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--chip);cursor:pointer}
+.q-opts button:hover:not(:disabled){border-color:var(--accent)}
+.q-opts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.q-opts button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.q-fb{margin-top:10px;font-size:13px}
+.score{font-size:30px;font-weight:700;margin:8px 0}
+/* viewport */
+.viewport{position:relative;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(ellipse 80% 70% at 50% 38%,var(--bg1),var(--bg2))}
+.viewport canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;will-change:transform;transition:opacity .2s}
+.lbl .pill{pointer-events:auto;cursor:pointer;background:var(--panel);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--line);padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.lbl .pill:hover,.lbl.sel .pill{border-color:var(--accent);color:var(--accent)}
+.lbl .stem{width:1px;height:14px;background:var(--muted);opacity:.7}
+.lbl .pt{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#tooltip{position:absolute;pointer-events:none;background:var(--panel-solid);border:1px solid var(--line);padding:5px 9px;border-radius:8px;font-size:12px;box-shadow:var(--shadow);white-space:nowrap;z-index:6}
+#tooltip b{display:block;font-size:12.5px}
+.toolbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:8px 10px;box-shadow:var(--shadow);max-width:calc(100% - 32px);z-index:5}
+.slider-wrap{display:flex;align-items:center;gap:8px}
+.slider-wrap output{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);width:38px;text-align:right}
+input[type=range]{accent-color:var(--accent);width:150px}
+.sep{width:1px;height:24px;background:var(--line)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;padding:6px 9px;border-radius:9px;background:var(--chip);cursor:pointer;user-select:none}
+.chip input{accent-color:var(--accent);margin:0}
+/* info panel */
+.info{position:absolute;right:16px;top:16px;width:370px;max-height:calc(100% - 110px);overflow:auto;background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px 16px;z-index:6;animation:pop .22s ease}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.info header{display:flex;align-items:center;justify-content:space-between}
+.cat{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px;color:#fff}
+.info h2{margin:8px 0 6px;font-size:18px;line-height:1.25}
+.info h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 6px}
+.specs{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:3px}
+.specs li{display:flex;gap:8px;font-size:13px;padding:5px 8px;border-radius:7px;background:var(--chip)}
+.specs li b{font-weight:600;min-width:0}
+.how{background:var(--accent-soft);padding:10px 12px;border-radius:10px;font-size:13.2px;margin:0}
+.info-actions{display:flex;gap:8px;margin-top:12px}
+.info-actions .btn{flex:1;justify-content:center}
+.btn.toggled{background:var(--accent);color:#fff;border-color:transparent}
+/* HUD */
+.hud{position:absolute;left:16px;top:16px;width:270px;background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;z-index:5;animation:pop .22s ease}
+.hud h4{margin:0 0 8px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.hud .live{font-size:11px;color:var(--ok);font-weight:700}
+.meter{margin:7px 0}
+.meter .top{display:flex;justify-content:space-between;font-size:12px}
+.meter .top b{font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:5px;background:var(--chip);overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;width:0;border-radius:5px;transition:width .25s,background .25s}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+.presets button{border:1px solid var(--line);background:var(--chip);border-radius:8px;padding:5px 2px;font-size:11.5px;cursor:pointer}
+.presets button.active{background:var(--accent);color:#fff;border-color:transparent}
+.hud select{width:100%;margin-top:4px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-solid)}
+.hud label{font-size:12px;color:var(--muted);display:block;margin-top:8px}
+#caption{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);max-width:min(640px,calc(100% - 32px));background:var(--panel-solid);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);font-size:14px;z-index:6;animation:pop .25s ease}
+#toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:#14171c;color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;box-shadow:var(--shadow);z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
+#toast.show{opacity:1}
+.hint{position:absolute;right:16px;bottom:16px;font-size:11.5px;color:var(--muted);background:var(--panel);padding:5px 9px;border-radius:8px;border:1px solid var(--line);z-index:4}
+#loader{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,var(--bg1),var(--bg2));z-index:40;text-align:center;transition:opacity .5s}
+#loader .spin{width:42px;height:42px;border-radius:50%;border:4px solid var(--chip-hover);border-top-color:var(--accent);animation:sp 1s linear infinite;margin:0 auto 12px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.kbd{font-family:ui-monospace,Consolas,monospace;font-size:11px;padding:1px 5px;border-radius:5px;border:1px solid var(--line);background:var(--chip)}
+@media (max-width:1180px){.hint{display:none}}
+@media (max-width:900px){
+  .only-mobile{display:inline-flex}
+  .layout{grid-template-columns:1fr}
+  .sidebar{position:fixed;left:0;right:0;bottom:0;height:62vh;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .3s ease;box-shadow:0 -10px 30px rgba(0,0,0,.2)}
+  .sidebar.open{transform:none}
+  .brand p{display:none}
+  .info{left:16px;right:16px;width:auto;top:auto;bottom:118px;max-height:46%}
+  .hud{width:auto;right:16px;padding:10px 12px}
+  .hud .meters{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+  .toolbar{bottom:10px;gap:6px;padding:7px}
+  input[type=range]{width:110px}
+  .sep{display:none}
+  .power span.t{display:none}
+  #caption{bottom:130px}
+}
+@media (max-width:520px){ .top-actions .hide-xs{display:none} .chip{padding:5px 7px;font-size:12px} }
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button id="menuBtn" class="btn icon-btn only-mobile" aria-label="Мәзір">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="brand">
+      <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="15" r="3"/><path d="M9 6h6"/></svg></div>
+      <div style="min-width:0"><h1>Дербес компьютер құрылымы — 3D модель</h1><p>Бөлшектері · Құрастырылуы · Жұмыс істеу принципі</p></div>
+    </div>
+    <div class="top-actions">
+      <button id="powerBtn" class="btn power" title="Қуат (P)"><i class="dot"></i><span class="t">Қосу</span></button>
+      <button id="themeBtn" class="btn icon-btn hide-xs" title="Түнгі / күндізгі режим" aria-label="Тақырып">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      <button id="shotBtn" class="btn icon-btn hide-xs" title="Суретті сақтау" aria-label="Скриншот">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <button id="fsBtn" class="btn icon-btn" title="Толық экран" aria-label="Толық экран">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside id="sidebar" class="sidebar">
+      <nav class="tabs">
+        <button data-tab="parts" class="active">Бөлшектер</button>
+        <button data-tab="build">Құрастыру</button>
+        <button data-tab="how">Принцип</button>
+        <button data-tab="quiz">Тест</button>
+      </nav>
+
+      <section id="tab-parts" class="tab active">
+        <h2>Компьютер бөлшектері</h2>
+        <p class="muted">Бөлшекті тізімнен немесе 3D модельден басып таңдаңыз — атауы, сипаттамасы және жұмыс істеу принципі көрсетіледі.</p>
+        <div class="legend" id="legend"></div>
+        <div class="part-list" id="partList"></div>
+      </section>
+
+      <section id="tab-build" class="tab">
+        <h2>Қадамдық құрастыру</h2>
+        <p class="muted">Компьютерді нөлден бастап кезең-кезеңімен жинап көріңіз. Әр қадамда тиісті бөлшек орнына барып орнатылады.</p>
+        <button id="buildStart" class="btn primary" style="width:100%;justify-content:center;margin-top:6px">▶ Құрастыруды бастау</button>
+        <div id="buildUI" hidden>
+          <div class="progress"><i id="buildProg"></i></div>
+          <div class="step-card">
+            <div class="num" id="stepNum"></div>
+            <h4 id="stepTitle"></h4>
+            <div id="stepText"></div>
+            <div class="tip" id="stepTip"></div>
+          </div>
+          <div class="step-ctrl">
+            <button id="prevStep" class="btn">◀ Алдыңғы</button>
+            <button id="playStep" class="btn">⏵ Авто</button>
+            <button id="nextStep" class="btn primary">Келесі ▶</button>
+          </div>
+          <ol class="step-list" id="stepList"></ol>
+        </div>
+      </section>
+
+      <section id="tab-how" class="tab">
+        <h2>Компьютер қалай жұмыс істейді?</h2>
+        <p>Кез келген компьютер төрт негізгі қызметті атқарады: <b>енгізу</b> (пернетақта, тышқан), <b>өңдеу</b> (процессор, видеокарта), <b>сақтау</b> (жедел жад, SSD) және <b>шығару</b> (монитор, дыбыс). Бөлшектер аналық плата арқылы бір-бірімен байланысады.</p>
+        <button id="bootBtn" class="btn primary" style="width:100%;justify-content:center;margin-top:8px">▶ Іске қосылу процесін көрсету</button>
+
+        <div class="card">
+          <h4>⚡ Қорек тізбегі</h4>
+          <div class="flow"><div class="row">
+            <span class="node" data-p="psu">Розетка 220 В ~</span><span class="arr">→</span>
+            <span class="node" data-p="psu">ҚБ: 12/5/3,3 В</span><span class="arr">→</span>
+            <span class="node" data-p="mobo">VRM</span><span class="arr">→</span>
+            <span class="node" data-p="cpu">CPU ~1,2 В</span>
+          </div></div>
+          <p class="muted" style="font-size:12.5px">Видеокарта 12 В кернеуді ҚБ-дан тікелей 16-pin кабель арқылы және PCIe слоты арқылы алады.</p>
+        </div>
+
+        <div class="card">
+          <h4>🔁 Деректер жолы</h4>
+          <div class="flow">
+            <div class="row"><span class="node" data-p="m2">SSD</span><span class="arr">→</span><span class="node" data-p="ram">Жедел жад</span><span class="arr">⇄</span><span class="node" data-p="cpu">Процессор</span></div>
+            <div class="row"><span class="node" data-p="cpu">Процессор</span><span class="arr">→</span><span class="node" data-p="gpu">Видеокарта</span><span class="arr">→</span><span class="node" data-p="gpu">Монитор</span></div>
+          </div>
+          <p class="muted" style="font-size:12.5px">Бағдарлама іске қосылғанда SSD-ден жедел жадқа жүктеледі. Процессор командаларды жадтан алып орындайды, ал кескінді видеокарта есептеп мониторға шығарады.</p>
+        </div>
+
+        <div class="card">
+          <h4>🌬 Салқындату және ауа ағыны</h4>
+          <ul>
+            <li>3 алдыңғы желдеткіш суық ауаны <b>ішке</b> айдайды.</li>
+            <li>Процессор радиаторы ауаны алдан артқа өткізеді.</li>
+            <li>Артқы және 2 үстіңгі желдеткіш жылы ауаны <b>сыртқа</b> шығарады.</li>
+            <li>Ыстық ауа жеңіл, жоғары көтеріледі — бұл <b>конвекция</b>.</li>
+          </ul>
+          <button id="airBtn" class="btn" style="width:100%;justify-content:center;margin-top:10px">Ауа ағынын көрсету</button>
+          <p class="muted" style="font-size:12.5px">Көк бөлшектер — суық ауа, қызғылт сары — қызған ауа. Жүктемені өзгертіп, температура мен желдеткіш жылдамдығының қалай өзгеретінін бақылаңыз.</p>
+        </div>
+
+        <div class="card">
+          <h4>🧠 Процессордың жұмыс циклі</h4>
+          <div class="flow"><div class="row"><span class="node" data-p="cpu">1. Алу</span><span class="arr">→</span><span class="node" data-p="cpu">2. Декодтау</span><span class="arr">→</span><span class="node" data-p="cpu">3. Орындау</span><span class="arr">→</span><span class="node" data-p="ram">4. Жазу</span></div></div>
+          <p class="muted" style="font-size:12.5px">Бұл цикл секундына миллиардтаған рет қайталанады (5 ГГц = 5 млрд такт/с).</p>
+        </div>
+      </section>
+
+      <section id="tab-quiz" class="tab">
+        <h2>Білімді тексеру</h2>
+        <div id="quizBox"></div>
+      </section>
+    </aside>
+
+    <div id="viewport" class="viewport">
+      <div id="labels"></div>
+      <div id="tooltip" hidden></div>
+
+      <div id="hud" class="hud" hidden>
+        <h4>Жүйе мониторы <span class="live">● LIVE</span></h4>
+        <div class="meters">
+          <div class="meter"><div class="top"><span>CPU температурасы</span><b id="mCpu">—</b></div><div class="bar"><i id="bCpu"></i></div></div>
+          <div class="meter"><div class="top"><span>GPU температурасы</span><b id="mGpu">—</b></div><div class="bar"><i id="bGpu"></i></div></div>
+          <div class="meter"><div class="top"><span>Желдеткіштер</span><b id="mFan">—</b></div><div class="bar"><i id="bFan"></i></div></div>
+          <div class="meter"><div class="top"><span>Тұтыну қуаты</span><b id="mPow">—</b></div><div class="bar"><i id="bPow"></i></div></div>
+        </div>
+        <label>Жүктеме: <b id="loadVal">15%</b></label>
+        <input id="loadRange" type="range" min="0" max="100" value="15" style="width:100%">
+        <div class="presets" id="presets">
+          <button data-l="3">Бос</button><button data-l="20" class="active">Офис</button><button data-l="70">Ойын</button><button data-l="100">Рендер</button>
+        </div>
+        <label for="rgbSel">Жарықтандыру (RGB)</label>
+        <select id="rgbSel"><option value="classic">Көк-ақ</option><option value="rainbow">Кемпірқосақ</option><option value="off">Өшірулі</option></select>
+      </div>
+
+      <article id="info" class="info" hidden>
+        <header><span id="infoCat" class="cat"></span>
+          <button id="infoClose" class="btn icon-btn" aria-label="Жабу" style="width:30px;height:30px">✕</button></header>
+        <h2 id="infoName"></h2>
+        <p id="infoDesc" style="margin:0"></p>
+        <h3>Сипаттамалары</h3>
+        <ul id="infoSpecs" class="specs"></ul>
+        <h3>Жұмыс істеу принципі</h3>
+        <p id="infoHow" class="how"></p>
+        <div class="info-actions">
+          <button id="isoBtn" class="btn">Оқшаулау</button>
+          <button id="focusBtn" class="btn">Жақындату</button>
+        </div>
+      </article>
+
+      <div id="caption" hidden></div>
+
+      <div class="toolbar">
+        <button id="disBtn" class="btn">Бөлшектеу</button>
+        <div class="slider-wrap"><input id="explode" type="range" min="0" max="100" value="100" aria-label="Бөлшектеу деңгейі"><output id="explodeOut">100%</output></div>
+        <button id="asmBtn" class="btn primary">Жинау</button>
+        <div class="sep"></div>
+        <label class="chip"><input type="checkbox" id="lblChk" checked> Атаулар</label>
+        <label class="chip"><input type="checkbox" id="xrayChk"> Рентген</label>
+        <label class="chip"><input type="checkbox" id="glassChk" checked> Шыны</label>
+        <label class="chip"><input type="checkbox" id="rotChk"> Айналдыру</label>
+        <button id="resetBtn" class="btn icon-btn" title="Камераны қалпына келтіру (R)" aria-label="Камера">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+      </div>
+      <div class="hint">Тышқан: айналдыру · Дөңгелек: үлкейту · Оң батырма: жылжыту · <span class="kbd">E</span> бөлшектеу · <span class="kbd">A</span> жинау · <span class="kbd">P</span> қуат</div>
+      <div id="toast"></div>
+      <div id="loader"><div><div class="spin"></div><div id="loaderText">3D модель жүктелуде…</div></div></div>
+    </div>
+  </main>
+</div>
+
+<script>
+setTimeout(function(){ if(!window.__pcReady){ var l=document.getElementById('loaderText'); if(l) l.innerHTML='3D кітапханасы жүктелмеді.<br>Интернет байланысын тексеріп, бетті қайта жүктеңіз.'; } }, 15000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/* =========================================================
+   ДЕРЕКТЕР
+   ========================================================= */
+const CATS = {
+  'Корпус':     '#7d8698',
+  'Есептеу':    '#1f6fff',
+  'Жад':        '#9b51e0',
+  'Сақтау':     '#e0457b',
+  'Графика':    '#2ea44f',
+  'Қорек':      '#e08a00',
+  'Салқындату': '#13a7bd'
+};
+
+const INFO = {
+  case:{name:'Корпус (ATX Mid-Tower)',short:'Корпус',cat:'Корпус',
+    desc:'Компьютердің барлық бөлшектерін бір жерге біріктіретін болат қаңқа. Компоненттерді соққыдан және шаңнан қорғайды, ішкі ауа ағынын бағыттайды және электромагниттік кедергіні азайтады.',
+    specs:['Форм-фактор: ATX Mid-Tower','Материал: болат, пластик, шыңдалған шыны','Өлшемі: ~450 × 470 × 220 мм','Желдеткіш орындары: 3×140 мм алдында, 2×140 мм үстінде, 1×120 мм артта','Қоректендіру блогы: төменгі қаптама астында'],
+    how:'Корпус «алдынан кіріп — артқа және жоғары шығатын» ауа ағынын ұйымдастырады. Аналық плата тіреуіштерге (standoff) бекітіледі, сондықтан плата металл корпуспен тұйықталмайды. Төменгі қаптама (PSU shroud) қоректендіру блогы мен кабельдерді жасырып, негізгі камерадағы ауа ағынын біркелкі етеді.'},
+  glass:{name:'Бүйір шыны панелі',short:'Шыны панель',cat:'Корпус',
+    desc:'Корпустың сол жағын жабатын шыңдалған шыны қақпақ. Ішкі бөлшектерді көруге мүмкіндік береді.',
+    specs:['Материал: шыңдалған шыны, 4 мм','Бекітілуі: ілгек және бұранда','Шетінде күңгірт жиек'],
+    how:'Корпус тұйық болғанда ауа тек желдеткіштер арқылы жүреді, сондықтан салқындату тиімді болады. Шыңдалған шыны берік және сынған жағдайда өткір емес ұсақ түйіршіктерге бөлінеді.'},
+  frontPanel:{name:'Алдыңғы торлы панель',short:'Алдыңғы панель',cat:'Корпус',
+    desc:'Ұсақ тесікті металл тор мен шаң сүзгісінен тұратын алдыңғы қақпақ.',
+    specs:['Тор: перфорацияланған болат','Ішкі нейлон шаң сүзгісі','Ілгектермен бекітіледі'],
+    how:'Тордың ашық ауданы үлкен болғандықтан желдеткіштер суық ауаны кедергісіз сорады, ал сүзгі шаңды ұстап қалады. Сүзгіні 1–2 айда бір рет тазалау ұсынылады.'},
+  topFilter:{name:'Үстіңгі шаң сүзгісі',short:'Шаң сүзгісі',cat:'Корпус',
+    desc:'Корпус төбесіндегі магнитті сүзгі. Желдеткіштер тоқтаған кезде шаңның ішке түсуіне жол бермейді.',
+    specs:['Бекітілуі: магнитті жақтау','Материал: нейлон тор','Оңай алынып, жуылады'],
+    how:'Жылы ауа жоғары көтеріледі (конвекция), сондықтан үстіңгі желдеткіштер ауаны сыртқа шығарады. Сүзгі ауаны өткізеді, бірақ жоғарыдан түсетін шаң мен ұсақ заттарды ұстайды.'},
+  frontFans:{name:'Алдыңғы желдеткіштер (3 × 140 мм)',short:'Алдыңғы желдеткіштер',cat:'Салқындату',
+    desc:'Корпусқа таза, суық ауа айдайтын (кіріс, intake) ARGB жарықтандыруы бар желдеткіштер.',
+    specs:['Өлшемі: 140 × 140 × 25 мм','Айналу жиілігі: 400–1700 айн/мин','Ауа ағыны: ~70 CFM (әрқайсысы)','Қосылуы: 4-pin PWM + 3-pin ARGB','Подшипник: гидродинамикалық'],
+    how:'Щеткасыз тұрақты ток қозғалтқышы қалақшаларды айналдырады. Көлбеу қалақшалар ауаны итеріп, қысым айырмасын жасайды. Аналық плата PWM сигналы арқылы температураға қарай айналым жиілігін өзгертеді: салқын кезде баяу әрі тыныш, қызғанда жылдам.'},
+  topFans:{name:'Үстіңгі желдеткіштер (2 × 140 мм)',short:'Үстіңгі желдеткіштер',cat:'Салқындату',
+    desc:'Корпустан жылы ауаны жоғары қарай шығаратын (шығыс, exhaust) желдеткіштер.',
+    specs:['Өлшемі: 140 × 140 × 25 мм','Айналу жиілігі: 400–1700 айн/мин','Бағыты: шығыс (exhaust)'],
+    how:'Ыстық ауа табиғи түрде жоғары көтеріледі. Үстіңгі желдеткіштер осы конвекцияға көмектесіп, процессор мен VRM маңындағы жылуды сыртқа тез шығарады.'},
+  rearFan:{name:'Артқы желдеткіш (120 мм)',short:'Артқы желдеткіш',cat:'Салқындату',
+    desc:'Процессор салқындатқышынан шыққан жылы ауаны корпустың артына шығарады.',
+    specs:['Өлшемі: 120 × 120 × 25 мм','Айналу жиілігі: 500–1800 айн/мин','Бағыты: шығыс (exhaust)'],
+    how:'Процессор радиаторы ауаны алдан артқа қарай айдайды, артқы желдеткіш сол ағынды жалғастырып, жылы ауаның корпус ішінде қайта айналуына жол бермейді.'},
+  mobo:{name:'Аналық плата (ATX, Z790)',short:'Аналық плата',cat:'Есептеу',
+    desc:'Компьютердің «жүйке жүйесі»: барлық компоненттер осы платаға қосылып, ол арқылы деректер мен қуат алмасады.',
+    specs:['Форм-фактор: ATX, 305 × 244 мм','Сокет: LGA1700','Чипсет: Z790','Жад: 4 × DDR5 слоты','Слоттар: PCIe 5.0 x16, M.2 NVMe','Қорек: 24-pin ATX + 8-pin EPS','Артқы панель: USB, LAN, аудио, Wi-Fi'],
+    how:'Көп қабатты платадағы мыс өткізгіштер (шиналар) процессорды жадпен, видеокартамен және жинақтағыштармен байланыстырады. VRM модульдері қоректендіру блогынан келген 12 В кернеуді процессорға қажетті ~1,2 В-қа түрлендіреді. Чипсет USB, SATA және желі құрылғыларын басқарады, ал BIOS/UEFI микробағдарламасы қосылған сәтте жабдықты тексеріп (POST), операциялық жүйені іске қосады.'},
+  cpu:{name:'Орталық процессор (CPU)',short:'Процессор',cat:'Есептеу',
+    desc:'Компьютердің «миы»: бағдарлама командаларын орындап, барлық негізгі есептеулерді жүргізеді.',
+    specs:['Сокет: LGA1700','Ядролар: 24 (8 өнімді + 16 үнемді)','Ағындар: 32','Жиілігі: 5,8 ГГц-ке дейін','L3 кэш: 36 МБ','Қуаты: 125 Вт (шыңы 253 Вт)'],
+    how:'Процессор миллиардтаған транзистордан тұрады. Ол «алу → декодтау → орындау → жазу» циклімен жұмыс істейді: жадтан команданы алады, оның мағынасын анықтайды, арифметикалық-логикалық құрылғыда (ALU) орындайды да, нәтижені регистрге немесе жадқа жазады. 5 ГГц жиілік — секундына 5 миллиард такт. Жиі қолданылатын деректер жылдам кэш-жадта сақталады.'},
+  cooler:{name:'Процессор салқындатқышы',short:'Салқындатқыш',cat:'Салқындату',
+    desc:'Екі мұнаралы ауалы радиатор: процессор шығаратын жылуды жұтып, ауаға таратады.',
+    specs:['Түрі: екі мұнаралы ауалы салқындатқыш','Жылу құбырлары: 6 × мыс (никельделген)','Радиатор: алюминий қабырғалар','Желдеткіштер: 2 × 140 мм','Жылу шығаруы: ~250 Вт-қа дейін'],
+    how:'Процессордың жылуы термопаста арқылы мыс табанға өтеді. Жылу құбырларының ішіндегі аз мөлшердегі сұйықтық қызып буланады, бу радиатордың салқын бөлігіне жылжып конденсацияланады да, жылуды алюминий қабырғаларға береді. Сұйықтық капиллярлы қабат арқылы қайтадан табанға оралады. Желдеткіштер қабырғалар арасынан ауа айдап, жылуды алып кетеді.'},
+  ram:{name:'Жедел жад (DDR5, 2 × 16 ГБ)',short:'Жедел жад',cat:'Жад',
+    desc:'Процессор дәл қазір пайдаланып жатқан бағдарламалар мен деректерді уақытша сақтайды. Қуат өшсе, ақпарат жойылады.',
+    specs:['Түрі: DDR5 DIMM','Көлемі: 2 × 16 ГБ = 32 ГБ','Жиілігі: 6000 МТ/с','Кідірісі: CL30','Режимі: екі арналы (Dual Channel)','Кернеуі: 1,35 В'],
+    how:'DRAM-ның әр ұяшығы бір транзистор мен бір конденсатордан тұрады: конденсаторда заряд болса — «1», болмаса — «0». Заряд біртіндеп ағып кететіндіктен, жад әр 32–64 мс сайын жаңартылып отырады. Модульдер A2 және B2 слоттарына орнатылса, екі арна қатар жұмыс істеп, өткізу қабілеті екі есе артады. RAM SSD-ге қарағанда жүздеген есе жылдам.'},
+  m2:{name:'M.2 NVMe SSD жинақтағыш',short:'SSD',cat:'Сақтау',
+    desc:'Операциялық жүйе, бағдарламалар мен файлдарды тұрақты сақтайтын жылдам жинақтағыш.',
+    specs:['Форм-фактор: M.2 2280','Интерфейс: PCIe 4.0 x4, NVMe','Көлемі: 2 ТБ','Оқу жылдамдығы: ~7000 МБ/с','Жазу жылдамдығы: ~6000 МБ/с','Жад түрі: 3D TLC NAND'],
+    how:'Деректер NAND флеш-жад ұяшықтарында электр заряды түрінде сақталады, сондықтан қуат өшкенде жойылмайды. Контроллер деректерді бірнеше чипке параллель жазып-оқиды және PCIe желілері арқылы процессорға тікелей жібереді. Қозғалатын бөлшектері жоқ, сондықтан кәдімгі HDD-дан ондаған есе жылдам әрі тыныш.'},
+  gpu:{name:'Видеокарта (GPU)',short:'Видеокарта',cat:'Графика',
+    desc:'Мониторға шығатын кескінді жасайды: 3D графика, ойындар, видео өңдеу және жасанды интеллект есептеулері.',
+    specs:['Интерфейс: PCIe 4.0 x16','Видеожад: 24 ГБ GDDR6X','Есептеу ядролары: ~16 000','Қуаты: 350–450 Вт','Шығыстары: 3 × DisplayPort, 1 × HDMI','Қорек: 16-pin (12V-2x6)'],
+    how:'Графикалық процессор мыңдаған шағын ядродан тұрады және миллиондаған пикселді бір уақытта параллель өңдейді. Процессор сахна туралы деректерді жібереді; GPU нысандардың төбелерін түрлендіріп, үшбұрыштарды пикселдерге айналдырады (растеризация), әр пикселдің түсі мен жарығын есептейді де, дайын кадрды видеожадтан мониторға жібереді — секундына 60–240 рет.'},
+  psu:{name:'Қоректендіру блогы (850 Вт)',short:'Қоректендіру блогы',cat:'Қорек',
+    desc:'Розеткадағы айнымалы токты компьютер бөлшектеріне қажетті тұрақты кернеулерге түрлендіреді.',
+    specs:['Қуаты: 850 Вт','Тиімділігі: 80 PLUS Gold (~90%)','Шығыс кернеулері: +12 В, +5 В, +3,3 В','Кабельдері: толық модульді','Желдеткіші: 135 мм, жартылай пассивті','Қорғаныстар: OVP, OCP, SCP, OTP'],
+    how:'Алдымен 220 В айнымалы ток түзетіліп, сүзгіленеді. Кейін транзисторлық кілттер оны жоғары жиілікте қосып-ажыратады, ал шағын импульстік трансформатор кернеуді төмендетеді. Шығыста ток қайта түзетіліп, тегістелген тұрақты 12 В, 5 В және 3,3 В алынады. Қорғаныс тізбектері асқын кернеуден, қысқа тұйықталудан және қызып кетуден сақтайды.'}
+};
+const LIST_ORDER = ['case','mobo','cpu','cooler','ram','m2','gpu','psu','frontFans','topFans','rearFan','glass','frontPanel','topFilter'];
+
+const PART_DEF = {
+  case:      {off:[0,0,0],     delay:0},
+  glass:     {off:[0,0,24],    delay:0},
+  topFilter: {off:[0,20,0],    delay:0.04},
+  frontPanel:{off:[26,0,0],    delay:0.04},
+  topFans:   {off:[0,11,0],    delay:0.10},
+  frontFans: {off:[13,0,0],    delay:0.12},
+  rearFan:   {off:[-16,18,22], delay:0.14},
+  gpu:       {off:[-20,-6,30], delay:0.18},
+  psu:       {off:[-18,0,36],  delay:0.24, xyFirst:true},
+  cooler:    {off:[-14,0,10],  delay:0.28, parent:'mobo'},
+  ram:       {off:[10,0,6],    delay:0.32, parent:'mobo'},
+  m2:        {off:[0,-6,6],    delay:0.35, parent:'mobo'},
+  cpu:       {off:[0,0,7],     delay:0.38, parent:'mobo'},
+  mobo:      {off:[-26,6,24],  delay:0.45}
+};
+
+const STEPS = [
+  {t:'Дайындық',d:'Барлық бөлшектер бөлек жатыр. Жұмысты антистатикалық бетте бастаңыз және статикалық зарядты кетіру үшін корпустың металл бөлігін ұстаңыз.',tip:'Қажетті құралдар: крест бұрағыш (Phillips №2), кабель баулары, термопаста.',parts:[]},
+  {t:'Процессорды сокетке орнату',d:'Сокеттің тетігін көтеріп, қорғаныс қақпағын ашыңыз. Процессордың бұрышындағы алтын үшбұрышты сокеттегі белгімен сәйкестендіріп, күш салмай жайлап қойыңыз да, тетікті жабыңыз.',tip:'Сокет түйіспелеріне саусақпен тиюге болмайды — олар өте нәзік.',parts:['cpu']},
+  {t:'Жедел жадты орнату',d:'Слоттардың ілгектерін ашыңыз. Модульдің ойығын слоттағы кілтпен сәйкестендіріп, екі ұшынан «шырт» еткенше басыңыз.',tip:'Екі модуль болса, A2 және B2 слоттары екі арналы режимді іске қосады.',parts:['ram']},
+  {t:'M.2 SSD орнату',d:'SSD-ді M.2 ұясына шамамен 30° бұрышпен кіргізіп, төмен басыңыз да, бұрандамен бекітіңіз.',tip:'Радиаторы болса, жылу өткізгіш төсемнің қорғаныс пленкасын алып тастаңыз.',parts:['m2']},
+  {t:'Процессор салқындатқышын орнату',d:'Процессордың ортасына бұршақтай термопаста жағыңыз. Бекіту кронштейндерін орнатып, радиаторды қойыңыз да, бұрандаларын айқастыра біртіндеп тартыңыз. Желдеткіш кабелін CPU_FAN ұясына қосыңыз.',tip:'Термопаста микроскопиялық саңылауларды толтырып, жылу өткізуді жақсартады.',parts:['cooler']},
+  {t:'Аналық платаны корпусқа бекіту',d:'Корпустағы тіреуіштердің (standoff) орнын тексеріңіз. Платаны артқы I/O тесігіне қарай сырғытып, тіреуіштерге дәл келтіріп, 9 бұрандамен бекітіңіз.',tip:'Тіреуіштер платаны корпустың металынан оқшаулайды — қысқа тұйықталудан сақтайды.',parts:['mobo']},
+  {t:'Қоректендіру блогын орнату',d:'Блокты корпустың төменгі бөлігіне желдеткішін төмен (сүзгіге) қаратып қойыңыз да, артқы жағынан 4 бұрандамен бекітіңіз. 24-pin және 8-pin EPS кабельдерін аналық платаға жалғаңыз.',tip:'Модульді кабельдер тек қажетті сымдарды қосуға мүмкіндік береді.',parts:['psu']},
+  {t:'Видеокартаны орнату',d:'Корпус артындағы PCIe қақпақтарын алыңыз. Видеокартаны жоғарғы PCIe x16 слотына ілгегі «шырт» еткенше басыңыз, кронштейнді бұрандамен бекітіп, 16-pin қорек кабелін жалғаңыз.',tip:'Ауыр видеокарта иіліп қалмас үшін тірек қолдануға болады.',parts:['gpu']},
+  {t:'Алдыңғы желдеткіштерді орнату',d:'Үш 140 мм желдеткішті корпустың алдыңғы жағына ауаны ішке айдайтындай етіп бекітіңіз. Кабельдерін SYS_FAN ұяларына қосыңыз.',tip:'Желдеткіш жақтауындағы бағыт көрсеткіштеріне қараңыз.',parts:['frontFans']},
+  {t:'Үстіңгі және артқы желдеткіштер',d:'Үстіңгі екі және артқы бір желдеткішті жылы ауаны сыртқа шығаратындай етіп орнатыңыз.',tip:'Кіріс ағыны шығыстан сәл көп болса (оң қысым), корпусқа шаң аз түседі.',parts:['topFans','rearFan']},
+  {t:'Панельдер мен сүзгілер',d:'Алдыңғы торлы панель мен үстіңгі магнитті шаң сүзгісін орнына қойыңыз.',tip:'Сүзгілерді үнемі тазалап тұрыңыз.',parts:['frontPanel','topFilter']},
+  {t:'Кабельдерді реттеу және шыны панель',d:'Кабельдерді плата артындағы кеңістікке жинап, баумен бекітіңіз. Содан кейін бүйір шыны панельді жабыңыз.',tip:'Реттелген кабельдер ауа ағынын жақсартады.',parts:['glass']},
+  {t:'Іске қосу!',d:'Қорек кабелін розеткаға жалғап, ҚБ артындағы ауыстырғышты қосыңыз да, корпустың үстіндегі қосу батырмасын басыңыз. Жүйе POST тексерісінен өтіп, BIOS/UEFI экраны шығады.',tip:'Алғаш қосқанда BIOS-та XMP/EXPO жад профилін қосуды ұмытпаңыз.',parts:[],action:'power'}
+];
+
+const BOOT = [
+  {p:'psu',   t:'<b>1. Қорек.</b> Қосу батырмасы басылды. Қоректендіру блогы 220 В айнымалы токты тұрақты 12 В, 5 В, 3,3 В кернеуге түрлендіріп, аналық платаға «Power Good» сигналын жібереді.', xray:true},
+  {p:'mobo',  t:'<b>2. Аналық плата.</b> VRM модульдері 12 В кернеуді процессорға қажетті ~1,2 В-қа дейін төмендетіп, барлық компоненттерге қуат таратады.'},
+  {p:'cpu',   t:'<b>3. Процессор.</b> Процессор іске қосылып, BIOS/UEFI микробағдарламасының алғашқы командаларын орындай бастайды.'},
+  {p:'ram',   t:'<b>4. POST тексерісі.</b> Жедел жад, процессор және басқа құрылғылардың жұмысқа жарамдылығы тексеріледі.'},
+  {p:'gpu',   t:'<b>5. Видеокарта.</b> GPU инициализацияланып, мониторға логотип пен BIOS экраны шығады.'},
+  {p:'m2',    t:'<b>6. Жүктеу.</b> Жүктеуші (bootloader) SSD-ден операциялық жүйені оқып, жедел жадқа жүктейді.'},
+  {p:'cooler',t:'<b>7. Салқындату.</b> Датчиктер температураны өлшеп, аналық плата желдеткіштердің айналымын PWM арқылы реттейді.'},
+  {p:'frontFans',t:'<b>8. Ауа ағыны.</b> Суық ауа алдынан кіреді, жылы ауа үстінен және артынан шығады. Компьютер жұмысқа дайын! ✅'}
+];
+
+const QUIZ = [
+  {q:'Компьютердің «миы» деп қай бөлшекті атайды?',o:['Видеокарта','Орталық процессор','Жедел жад','Қоректендіру блогы'],a:1,e:'Процессор бағдарлама командаларын орындап, негізгі есептеулерді жүргізеді.'},
+  {q:'Компьютер өшкенде қай жадтағы деректер жойылады?',o:['SSD жинақтағыш','Жедел жад (RAM)','BIOS микросхемасы','Қатты диск (HDD)'],a:1,e:'RAM — қуатқа тәуелді жад: конденсатордағы заряд қуатсыз сақталмайды.'},
+  {q:'Қоректендіру блогы не істейді?',o:['Деректерді сақтайды','Кескінді мониторға шығарады','220 В айнымалы токты тұрақты 12/5/3,3 В-қа түрлендіреді','Процессорды салқындатады'],a:2,e:'ҚБ розеткадағы айнымалы токты компоненттерге қажетті тұрақты кернеуге айналдырады.'},
+  {q:'Жылу құбырларында жылу қалай тасымалданады?',o:['Сұйықтың булануы және конденсациясы арқылы','Электр тогы арқылы','Магнит өрісі арқылы','Тек ауа арқылы'],a:0,e:'Сұйықтық ыстық жерде буланып, салқын жерде конденсацияланып, жылуды тасымалдайды.'},
+  {q:'Корпустағы тиімді ауа ағынының бағыты қандай?',o:['Артынан кіріп, алдынан шығады','Алдынан кіріп, артқа және жоғары шығады','Үстінен кіріп, астынан шығады','Ауа ағынының маңызы жоқ'],a:1,e:'Суық ауа алдынан кіреді, ал жоғары көтерілетін ыстық ауа артқы және үстіңгі желдеткіштермен шығарылады.'},
+  {q:'Видеокарта аналық платаның қай слотына орнатылады?',o:['DIMM','M.2','PCIe x16','SATA'],a:2,e:'PCIe x16 — видеокарта үшін өткізу қабілеті ең жоғары слот.'},
+  {q:'Процессорды сокетке орнатқанда немен бағдарлайды?',o:['Түсімен','Алтын үшбұрыш белгісімен','Салмағымен','Кез келген бағытта қоюға болады'],a:1,e:'Процессор мен сокеттегі үшбұрыш белгілері сәйкес келуі керек.'},
+  {q:'Аналық платаны корпусқа неге тіреуіштер (standoff) арқылы бекітеді?',o:['Әдемі болу үшін','Қысқа тұйықталудан сақтау үшін','Салмағын азайту үшін','Жылдамдықты арттыру үшін'],a:1,e:'Тіреуіштер платаның артқы жағындағы түйіспелерді металл корпустан оқшаулайды.'}
+];
+
+/* =========================================================
+   РЕНДЕРЕР, САХНА, КАМЕРА
+   ========================================================= */
+const viewport = document.getElementById('viewport');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+viewport.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 3000);
+const VIEW_EXPLODED = {pos:new THREE.Vector3(34,74,158), tgt:new THREE.Vector3(-6,27,12)};
+const VIEW_ASSEMBLED = {pos:new THREE.Vector3(62,48,100), tgt:new THREE.Vector3(0,23,0)};
+camera.position.copy(VIEW_EXPLODED.pos);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(VIEW_EXPLODED.tgt);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 12;
+controls.maxDistance = 420;
+controls.maxPolarAngle = Math.PI*0.53;
+controls.autoRotateSpeed = 0.8;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a909c, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(60,140,95);
+key.target.position.set(-5,20,8);
+key.castShadow = true;
+key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-95,right:95,top:95,bottom:-60,near:10,far:400});
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
+scene.add(key, key.target);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7);
+fill.position.set(-90,50,-40); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 0.5);
+rim.position.set(20,30,-120); scene.add(rim);
+
+// корпус ішіндегі жарық (тұрақты) және қуат қосылғандағы RGB жарқырауы
+const innerLight = new THREE.PointLight(0xffffff, 900, 0, 2);
+innerLight.position.set(2,30,9); scene.add(innerLight);
+const rgbLight = new THREE.PointLight(0x4aa8ff, 0, 0, 2);
+rgbLight.position.set(14,28,4); scene.add(rgbLight);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600,600), new THREE.ShadowMaterial({opacity:0.16}));
+ground.rotation.x = -Math.PI/2; ground.position.y = -1.2; ground.receiveShadow = true;
+scene.add(ground);
+
+/* =========================================================
+   КӨМЕКШІ ФУНКЦИЯЛАР
+   ========================================================= */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const rand=(a,b)=>a+Math.random()*(b-a);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function std(color, metalness=0.2, roughness=0.6, extra={}){
+  return new THREE.MeshStandardMaterial(Object.assign({color, metalness, roughness}, extra));
+}
+function glowMat(color, emissive, intensity, rgb=false, extra={}){
+  const m = std(color, 0.1, 0.35, extra);
+  m.emissive = new THREE.Color(emissive);
+  m.userData.glow = {c:emissive, i:intensity, rgb, ph:Math.random()};
+  return m;
+}
+function place(mesh,x,y,z,parent){ mesh.position.set(x,y,z); parent.add(mesh); return mesh; }
+function boxMM(x0,x1,y0,y1,z0,z1,m,parent){
+  return place(new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),m),(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,parent);
+}
+function rboxMM(x0,x1,y0,y1,z0,z1,r,m,parent){
+  return place(new THREE.Mesh(new RoundedBoxGeometry(x1-x0,y1-y0,z1-z0,3,r),m),(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,parent);
+}
+function cylAxis(r,h,m,axis,x,y,z,parent,seg=24){
+  const g = new THREE.CylinderGeometry(r,r,h,seg);
+  if(axis==='z') g.rotateX(Math.PI/2);
+  if(axis==='x') g.rotateZ(Math.PI/2);
+  return place(new THREE.Mesh(g,m),x,y,z,parent);
+}
+function canvasTex(w,h,draw,repeat){
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const g=c.getContext('2d'); draw(g,w,h);
+  const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  if(repeat){ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(repeat[0],repeat[1]); }
+  return t;
+}
+function textTex(lines, {w=512,h=128,color='#e9ebef',font='600 56px "Segoe UI",Arial,sans-serif',bg=null,align='center'}={}){
+  return canvasTex(w,h,(g)=>{
+    if(bg){g.fillStyle=bg; g.fillRect(0,0,w,h);}
+    g.fillStyle=color; g.textAlign=align; g.textBaseline='middle';
+    const arr=Array.isArray(lines)?lines:[lines];
+    arr.forEach((ln,i)=>{
+      const f = typeof ln==='object'? ln.font : font;
+      g.font=f;
+      const txt = typeof ln==='object'? ln.t : ln;
+      g.fillText(txt, align==='center'?w/2:24, h*(i+0.5)/arr.length);
+    });
+  });
+}
+function textPlane(tex,w,h){
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:.6,metalness:0,depthWrite:false}));
+}
+
+/* ---------- текстуралар ---------- */
+const pcbTex = canvasTex(1024,1024,(g,w,h)=>{
+  g.fillStyle='#16181c'; g.fillRect(0,0,w,h);
+  g.lineWidth=2;
+  for(let i=0;i<220;i++){
+    g.strokeStyle=`rgba(120,135,160,${0.05+Math.random()*0.08})`;
+    let x=Math.random()*w, y=Math.random()*h;
+    g.beginPath(); g.moveTo(x,y);
+    for(let k=0;k<4;k++){ if(Math.random()<.5) x+=(Math.random()-.5)*320; else y+=(Math.random()-.5)*320; g.lineTo(x,y); }
+    g.stroke();
+  }
+  for(let i=0;i<500;i++){ g.fillStyle=`rgba(190,195,205,${Math.random()*0.12})`; g.fillRect(Math.random()*w,Math.random()*h,3+Math.random()*8,2+Math.random()*4); }
+  g.fillStyle='rgba(225,228,235,.32)'; g.font='bold 30px Arial';
+  g.fillText('DDR5_A2',700,160); g.fillText('DDR5_B2',800,160); g.fillText('PCIEX16_1',120,640); g.fillText('M2_1',140,520); g.fillText('CPU_FAN',520,40);
+});
+const meshTex = canvasTex(32,32,(g,w,h)=>{
+  g.fillStyle='#2b2d31'; g.fillRect(0,0,w,h);
+  g.fillStyle='#0b0b0d';
+  [[16,8],[0,24],[32,24]].forEach(([x,y])=>{g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();});
+},[28,58]);
+const filterTex = canvasTex(32,32,(g,w,h)=>{
+  g.fillStyle='#303236'; g.fillRect(0,0,w,h);
+  g.fillStyle='#0c0d0f';
+  [[16,8],[0,24],[32,24]].forEach(([x,y])=>{g.beginPath();g.arc(x,y,6.5,0,Math.PI*2);g.fill();});
+},[48,26]);
+const perfTex = canvasTex(32,32,(g,w,h)=>{
+  g.fillStyle='#1d1e22'; g.fillRect(0,0,w,h); g.fillStyle='#08090a';
+  [[8,8],[24,24]].forEach(([x,y])=>{g.beginPath();g.arc(x,y,4.5,0,Math.PI*2);g.fill();});
+},[24,14]);
+const honeyTex = canvasTex(64,56,(g,w,h)=>{
+  g.fillStyle='#202125'; g.fillRect(0,0,w,h); g.fillStyle='#050506';
+  const hex=(cx,cy,r)=>{g.beginPath();for(let i=0;i<6;i++){const a=Math.PI/3*i;g.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a));}g.closePath();g.fill();};
+  hex(16,14,11); hex(48,14,11); hex(0,42,11); hex(32,42,11); hex(64,42,11);
+},[10,6]);
+const finTex = canvasTex(64,8,(g,w,h)=>{ for(let i=0;i<8;i++){ g.fillStyle=i%2?'#0d0e10':'#2c2e33'; g.fillRect(i*8,0,8,h);} },[6,1]);
+const sprite = canvasTex(64,64,(g)=>{ const gr=g.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.4,'rgba(255,255,255,.6)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); });
+
+/* =========================================================
+   ЖЕЛДЕТКІШ ҚҰРАСТЫРУШЫ
+   ========================================================= */
+const FANS = [];
+function bladeGeo(rIn,rOut,width){
+  const s=new THREE.Shape();
+  s.moveTo(rIn,-width*0.30);
+  s.quadraticCurveTo((rIn+rOut)/2,-width*0.62,rOut,-width*0.18);
+  s.quadraticCurveTo(rOut+width*0.08,width*0.28,rOut*0.94,width*0.5);
+  s.quadraticCurveTo((rIn+rOut)/2,width*0.22,rIn,width*0.32);
+  s.lineTo(rIn,-width*0.30);
+  const g=new THREE.ExtrudeGeometry(s,{depth:0.12,bevelEnabled:false,curveSegments:10});
+  g.translate(0,0,-0.06);
+  return g;
+}
+function makeFan({size=14, depth=2.5, style='rgb', kind='case'}){
+  const g=new THREE.Group();
+  const r=size*0.47, hubR=size*0.17;
+  let frameMat, bladeMat, hubMat;
+  if(style==='noctua'){
+    frameMat=std(0xd6c4a4,0.05,0.7); bladeMat=std(0x6f4231,0.05,0.55); hubMat=std(0xcdb998,0.05,0.6);
+  }else if(style==='gpu'){
+    frameMat=std(0x9da1a7,0.9,0.3); bladeMat=std(0x16171a,0.2,0.35); hubMat=std(0x1b1c1f,0.6,0.35);
+  }else if(style==='psu'){
+    frameMat=std(0x26272b,0.75,0.4); bladeMat=std(0x111214,0.1,0.5); hubMat=std(0x1a1b1e,0.3,0.5);
+  }else{
+    frameMat=std(0x141518,0.1,0.55);
+    bladeMat=glowMat(0xf2eee4,0xffd7a0,0.55,false,{transparent:true,opacity:0.92});
+    hubMat=std(0x111214,0.2,0.45);
+  }
+  // жақтау
+  if(style==='rgb'||style==='noctua'){
+    const h=size/2, c=size*0.07, s=new THREE.Shape();
+    s.moveTo(-h+c,-h); s.lineTo(h-c,-h); s.quadraticCurveTo(h,-h,h,-h+c); s.lineTo(h,h-c); s.quadraticCurveTo(h,h,h-c,h);
+    s.lineTo(-h+c,h); s.quadraticCurveTo(-h,h,-h,h-c); s.lineTo(-h,-h+c); s.quadraticCurveTo(-h,-h,-h+c,-h);
+    const hole=new THREE.Path(); hole.absarc(0,0,r,0,Math.PI*2,true); s.holes.push(hole);
+    const fg=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:false,curveSegments:48}); fg.translate(0,0,-depth/2);
+    g.add(new THREE.Mesh(fg,frameMat));
+    // тіректер
+    for(let i=0;i<4;i++){
+      const a=Math.PI/4+i*Math.PI/2+0.25;
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(r,size*0.025,depth*0.22),frameMat);
+      arm.position.set(Math.cos(a)*r/2,Math.sin(a)*r/2,-depth/2+depth*0.11); arm.rotation.z=a; g.add(arm);
+    }
+    cylAxis(hubR*1.02,depth*0.3,frameMat,'z',0,0,-depth/2+depth*0.15,g,32);
+    if(style==='noctua'){
+      const pad=std(0x5d3727,0.05,0.8);
+      for(const sx of [-1,1]) for(const sy of [-1,1]) rboxMM(sx*h-size*0.09,sx*h+size*0.09,sy*h-size*0.09,sy*h+size*0.09,-depth/2-0.06,depth/2+0.06,0.25,pad,g)
+        .position.set(sx*(h-size*0.07),sy*(h-size*0.07),0);
+    }
+    if(style==='rgb'){
+      const ringM=glowMat(0x9fd4ff,0x2f9bff,2.2,true);
+      for(const z of [depth/2-0.04,-depth/2+0.04]){
+        const ring=new THREE.Mesh(new THREE.TorusGeometry(r+0.02,0.14,8,72),ringM); ring.position.z=z; g.add(ring);
+      }
+    }
+  }else if(style==='gpu'){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(r+0.15,0.22,10,64),frameMat); g.add(ring);
+  }else if(style==='psu'){
+    for(const k of [0.32,0.56,0.8,1.0]){ const ring=new THREE.Mesh(new THREE.TorusGeometry(r*k,0.07,6,64),frameMat); ring.position.z=depth/2; g.add(ring); }
+    for(let i=0;i<4;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(r*2,0.12,0.12),frameMat); b.rotation.z=i*Math.PI/4; b.position.z=depth/2; g.add(b); }
+  }
+  // ротор
+  const rotor=new THREE.Group(); g.add(rotor);
+  const hub=cylAxis(hubR,depth*0.75,hubMat,'z',0,0,0,rotor,32);
+  if(style==='rgb'){
+    const capRing=new THREE.Mesh(new THREE.TorusGeometry(hubR*0.72,0.07,6,40),glowMat(0xffffff,0xffffff,1.2,false));
+    capRing.position.z=depth*0.38; rotor.add(capRing);
+  }
+  const n = style==='noctua'?7 : style==='gpu'?11 : 9;
+  const bg=bladeGeo(hubR*0.92,r*0.97,size*(style==='gpu'?0.2:0.26));
+  for(let i=0;i<n;i++){
+    const piv=new THREE.Group(); piv.rotation.z=i*Math.PI*2/n;
+    const b=new THREE.Mesh(bg,bladeMat); b.rotation.x=0.5; piv.add(b); rotor.add(piv);
+  }
+  FANS.push({rotor,kind,phase:Math.random()*6});
+  return g;
+}
+
+/* =========================================================
+   БӨЛШЕКТЕРДІ ҚҰРУ (барлық координаталар см)
+   Корпус: x∈[-22.5,22.5] (алды +x), y∈[0,47], z∈[-11,11] (ашық жағы +z)
+   ========================================================= */
+const MB={cx:-9.3, cy:28.25, z0:-9.8};
+const mbx=lx=>MB.cx+lx, mby=ly=>MB.cy+ly;
+const MB_HOLES=[[-10.6,-13.9],[-10.6,-2.6],[1.0,-13.9],[1.0,2.6],[11.4,-13.9],[11.4,7.0],[11.4,13.9],[-1.5,13.0],[-10.6,9.0]];
+
+function buildCase(){
+  const g=new THREE.Group();
+  const steel=std(0x1d1e22,0.55,0.42), steelIn=std(0x16171b,0.5,0.5), rubber=std(0x0f1012,0.05,0.9);
+  boxMM(-22.5,22.5,0,0.4,-11,11,steel,g);
+  for(const [x,z] of [[-18,-8],[18,-8],[-18,8],[18,8]]){ const f=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.9,1.2,24),rubber); place(f,x,-0.6,z,g); }
+  // үсті
+  { const s=new THREE.Shape(); s.moveTo(-22.5,-11); s.lineTo(22.5,-11); s.lineTo(22.5,11); s.lineTo(-22.5,11); s.lineTo(-22.5,-11);
+    const h=new THREE.Path(); h.moveTo(-18,-9); h.lineTo(17,-9); h.lineTo(17,8.5); h.lineTo(-18,8.5); h.lineTo(-18,-9); s.holes.push(h);
+    const geo=new THREE.ExtrudeGeometry(s,{depth:0.4,bevelEnabled:false}); geo.rotateX(-Math.PI/2); geo.translate(0,46.6,0);
+    g.add(new THREE.Mesh(geo,steel)); }
+  // артқы панель  (shape: u=-z, v=y)
+  { const s=new THREE.Shape(); s.moveTo(-11,0.4); s.lineTo(11,0.4); s.lineTo(11,46.6); s.lineTo(-11,46.6); s.lineTo(-11,0.4);
+    const rect=(u0,u1,v0,v1)=>{const p=new THREE.Path(); p.moveTo(u0,v0); p.lineTo(u1,v0); p.lineTo(u1,v1); p.lineTo(u0,v1); p.lineTo(u0,v0); return p;};
+    s.holes.push(rect(6.2,9.8,27,43.3));                         // I/O
+    const fh=new THREE.Path(); fh.absarc(-0.5,36,5.7,0,Math.PI*2,true); s.holes.push(fh); // желдеткіш
+    for(let i=0;i<7;i++){ const yc=24.0-2.03*i; s.holes.push(rect(-2.6,8.6,yc-0.65,yc+0.65)); } // PCI
+    s.holes.push(rect(-5.4,8.8,0.9,9.0));                          // ҚБ
+    const geo=new THREE.ExtrudeGeometry(s,{depth:0.3,bevelEnabled:false,curveSegments:40}); geo.rotateY(Math.PI/2); geo.translate(-22.5,0,0);
+    g.add(new THREE.Mesh(geo,steel));
+    const grilleM=std(0x2a2b30,0.6,0.45);
+    for(const k of [1.8,3.4,5.0]){ const t=new THREE.Mesh(new THREE.TorusGeometry(k,0.12,6,48),grilleM); t.rotation.y=Math.PI/2; place(t,-22.35,36,0.5,g); }
+    for(let i=0;i<3;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(0.2,11.4,0.25),grilleM); b.rotation.x=i*Math.PI/3; place(b,-22.35,36,0.5,g); }
+    const coverM=std(0x3a3c42,0.7,0.35);
+    for(let i=3;i<7;i++){ const yc=24.0-2.03*i; boxMM(-22.62,-22.5,yc-0.8,yc+0.8,-8.9,2.9,coverM,g); }
+    boxMM(-22.75,-22.5,24.9,26.3,-9.2,3.2,steel,g); // слот бекіткіші
+  }
+  // алдыңғы жақтау
+  { const s=new THREE.Shape(); s.moveTo(-11,0.4); s.lineTo(11,0.4); s.lineTo(11,46.6); s.lineTo(-11,46.6); s.lineTo(-11,0.4);
+    const p=new THREE.Path(); p.moveTo(-9.5,1.2); p.lineTo(8.5,1.2); p.lineTo(8.5,46); p.lineTo(-9.5,46); p.lineTo(-9.5,1.2); s.holes.push(p);
+    const geo=new THREE.ExtrudeGeometry(s,{depth:0.3,bevelEnabled:false}); geo.rotateY(Math.PI/2); geo.translate(22.2,0,0);
+    g.add(new THREE.Mesh(geo,steel)); }
+  // сол жақ бағаналар
+  boxMM(21.2,22.5,0.4,46.6,10.2,11,steel,g);
+  boxMM(-22.5,-21.6,0.4,46.6,10.2,11,steel,g);
+  boxMM(-22.5,22.5,45.8,46.6,10.2,11,steel,g);
+  // оң жақ панель
+  boxMM(-22.5,22.5,0.4,46.6,-11,-10.7,steelIn,g);
+  // плата тұғыры (tray)
+  { const s=new THREE.Shape(); s.moveTo(-22.2,9.8); s.lineTo(19,9.8); s.lineTo(19,46.6); s.lineTo(-22.2,46.6); s.lineTo(-22.2,9.8);
+    const rect=(x0,x1,y0,y1)=>{const p=new THREE.Path(); p.moveTo(x0,y0); p.lineTo(x1,y0); p.lineTo(x1,y1); p.lineTo(x0,y1); p.lineTo(x0,y0); return p;};
+    s.holes.push(rect(-17.5,-8,29.5,40)); s.holes.push(rect(4.4,6.0,28,42.5)); s.holes.push(rect(4.4,6.0,13,26)); s.holes.push(rect(-14,0,10.3,11.4));
+    const geo=new THREE.ExtrudeGeometry(s,{depth:0.25,bevelEnabled:false}); geo.translate(0,0,-10.6);
+    g.add(new THREE.Mesh(geo,steelIn));
+    rboxMM(4.25,6.15,27.85,42.65,-10.55,-10.2,0.15,rubber,g);
+    rboxMM(4.25,6.15,12.85,26.15,-10.55,-10.2,0.15,rubber,g);
+  }
+  // тіреуіштер (standoff)
+  const brass=std(0xc9a24a,0.9,0.3);
+  for(const [lx,ly] of MB_HOLES){ cylAxis(0.32,0.45,brass,'z',mbx(lx),mby(ly),-10.15,g,10); }
+  // ҚБ қаптамасы
+  boxMM(-22.2,18.5,9.4,9.8,-10.35,10.6,steel,g);
+  boxMM(6,18,9.8,9.83,-8,9,std(0x1d1e22,0.5,0.5,{map:perfTex}),g);
+  boxMM(-22.2,18.5,0.4,9.8,10.6,11,steel,g);
+  boxMM(18.2,18.5,0.4,9.4,-10.35,10.6,steel,g);
+  const logo=textPlane(textTex([{t:'AIRFLOW · ATX',font:'600 54px "Segoe UI",Arial'}],{color:'#9aa0aa'}),9,2.25);
+  place(logo,11.5,5,11.02,g);
+  // үстіңгі I/O
+  const pb=cylAxis(0.85,0.35,std(0x1b1c20,0.6,0.35),'y',20.4,47.17,5.5,g,32); pb.userData.powerButton=true;
+  const pr=new THREE.Mesh(new THREE.TorusGeometry(0.86,0.08,6,40),glowMat(0xffffff,0xffffff,1.6)); pr.rotation.x=Math.PI/2; place(pr,20.4,47.36,5.5,g); pr.userData.powerButton=true;
+  const port=std(0x050506,0.2,0.6);
+  boxMM(19.95,20.55,46.98,47.03,-3.4,-2.1,port,g); boxMM(19.95,20.55,46.98,47.03,-1.5,-0.2,port,g);
+  rboxMM(20.0,20.45,46.97,47.03,0.5,1.4,0.02,port,g);
+  cylAxis(0.25,0.06,port,'y',20.25,47.01,2.9,g,16);
+  return g;
+}
+
+function buildGlass(){
+  const g=new THREE.Group();
+  const glass=new THREE.MeshStandardMaterial({color:0xcfdbe6,metalness:0.1,roughness:0.04,transparent:true,opacity:0.1,depthWrite:false,envMapIntensity:1.4});
+  const m=boxMM(-22.4,22.4,0.3,46.9,11.02,11.42,glass,g); m.userData.noShadow=true;
+  const frit=new THREE.MeshStandardMaterial({color:0x0a0a0b,roughness:0.3,transparent:true,opacity:0.92});
+  boxMM(-22.4,22.4,45.6,46.9,11.42,11.45,frit,g); boxMM(-22.4,22.4,0.3,1.6,11.42,11.45,frit,g);
+  boxMM(-22.4,-21.2,1.6,45.6,11.42,11.45,frit,g); boxMM(21.2,22.4,1.6,45.6,11.42,11.45,frit,g);
+  return g;
+}
+function buildFrontPanel(){
+  const g=new THREE.Group();
+  rboxMM(22.55,24.2,0.3,46.9,-11,11,0.5,std(0x2b2d31,0.35,0.7,{map:meshTex}),g);
+  boxMM(22.5,22.6,1,46.2,-10.5,10.5,std(0x111214,0.2,0.8),g);
+  return g;
+}
+function buildTopFilter(){
+  const g=new THREE.Group();
+  rboxMM(-19,18.6,47.0,47.45,-9.9,9.9,0.18,std(0x303236,0.3,0.75,{map:filterTex}),g);
+  return g;
+}
+function buildFrontFans(){
+  const g=new THREE.Group();
+  for(const y of [9.2,23.6,38.0]){ const f=makeFan({size:14,style:'rgb',kind:'case'}); f.rotation.y=-Math.PI/2; f.position.set(20.85,y,0.5); g.add(f); }
+  return g;
+}
+function buildTopFans(){
+  const g=new THREE.Group();
+  for(const x of [-9.5,5.5]){ const f=makeFan({size:14,style:'rgb',kind:'case'}); f.rotation.x=-Math.PI/2; f.position.set(x,45.25,0.5); g.add(f); }
+  return g;
+}
+function buildRearFan(){
+  const g=new THREE.Group();
+  const f=makeFan({size:12,style:'rgb',kind:'case'}); f.rotation.y=-Math.PI/2; f.position.set(-20.95,36,0.5); g.add(f);
+  return g;
+}
+function mbBox(lx0,lx1,ly0,ly1,h,m,parent,base=MB.z0){ return boxMM(mbx(lx0),mbx(lx1),mby(ly0),mby(ly1),base,base+h,m,parent); }
+function mbRBox(lx0,lx1,ly0,ly1,h,r,m,parent,base=MB.z0){ return rboxMM(mbx(lx0),mbx(lx1),mby(ly0),mby(ly1),base,base+h,r,m,parent); }
+
+function buildMobo(){
+  const g=new THREE.Group(); const z0=MB.z0;
+  boxMM(-21.5,2.9,13,43.5,-9.95,z0,std(0x1a1c20,0.3,0.55,{map:pcbTex}),g);
+  const gun=std(0x2c2e34,0.65,0.38), black=std(0x0e0f11,0.2,0.6), slot=std(0x1c1d21,0.2,0.5), silver=std(0xb8bcc3,0.9,0.3);
+  // I/O қаптамасы және VRM радиаторлары
+  mbRBox(-12.2,-9.3,3,15,3.2,0.3,gun,g);
+  boxMM(mbx(-9.36),mbx(-9.28),mby(4),mby(14),z0+0.4,z0+2.9,glowMat(0x8fd0ff,0x3aa0ff,1.4,true),g);
+  mbRBox(-8.8,2.8,11.6,14.4,2.2,0.3,gun,g);
+  mbRBox(-9.2,-7.4,-1.8,11.4,2.0,0.3,gun,g);
+  for(let i=0;i<8;i++) mbBox(-8.4+i*1.4,-7.9+i*1.4,11.7,14.3,2.35,std(0x1a1b1f,0.5,0.5),g);
+  // артқы порттар + I/O қалқаны
+  boxMM(-22.45,-22.3,27,43.3,-9.95,-6.2,std(0x1b1c20,0.7,0.4),g);
+  const portS=std(0xc2c6cc,0.9,0.3), portB=std(0x2a6fd8,0.2,0.5);
+  [[41,-9.5,-7.2,portS],[38.6,-9.5,-7.2,portS],[36.2,-9.5,-7.2,portS],[33.6,-9.5,-7.6,black],[31.2,-9.5,-7.2,portB],[28.8,-9.5,-7.2,portB]].forEach(([y,za,zb,m])=>boxMM(-22.5,-21.3,y-0.9,y+0.9,za,zb,m,g));
+  // сокет
+  mbBox(-6.2,-0.8,3.3,9.7,0.25,black,g);
+  const fr=std(0xc8ccd2,0.95,0.28);
+  mbBox(-6.0,-1.0,3.5,4.1,0.3,fr,g,z0+0.25); mbBox(-6.0,-1.0,8.9,9.5,0.3,fr,g,z0+0.25);
+  mbBox(-6.0,-5.4,4.1,8.9,0.3,fr,g,z0+0.25); mbBox(-1.6,-1.0,4.1,8.9,0.3,fr,g,z0+0.25);
+  cylAxis(0.09,5.6,fr,'y',mbx(-0.6),mby(6.5),z0+0.4,g,8);
+  for(let i=0;i<5;i++) cylAxis(0.26,0.8,std(0x2a2b2f,0.7,0.35),'z',mbx(-5+i*1.0),mby(10.6),z0+0.4,g,12);
+  // DIMM слоттары
+  [4.2,5.2,6.4,7.4].forEach((lx,i)=>{
+    mbBox(lx-0.3,lx+0.3,-1.6,12.6,0.7,i%2?slot:std(0x3b3d43,0.3,0.5),g);
+    mbBox(lx-0.28,lx+0.28,-1.95,-1.6,0.9,std(0x6c7078,0.3,0.5),g); mbBox(lx-0.28,lx+0.28,12.6,12.95,0.9,std(0x6c7078,0.3,0.5),g);
+  });
+  // қорек ұялары
+  mbBox(11.3,12.1,-1,5,1.5,std(0x15161a,0.1,0.7),g);
+  mbBox(-11.0,-9.2,14.4,15.05,1.3,std(0x15161a,0.1,0.7),g);
+  mbBox(-2.4,-1.4,14.45,15.0,0.6,std(0xe8e8e8,0.1,0.6),g); // CPU_FAN
+  // PCIe
+  mbBox(-6.5,2.4,-4.35,-3.65,1.1,silver,g); mbBox(2.4,3.2,-4.45,-3.55,1.25,black,g);
+  mbBox(-6.5,-4.0,-8.35,-7.75,1.0,slot,g);
+  mbBox(-6.5,2.4,-12.45,-11.75,1.0,slot,g);
+  // M.2 ұясы
+  mbBox(-7.3,-6.6,-0.2,1.8,0.55,black,g);
+  cylAxis(0.25,0.5,std(0xc9a24a,0.9,0.3),'z',mbx(1.6),mby(0.8),z0+0.25,g,10);
+  // чипсет
+  mbRBox(3.2,11.4,-14.6,-6.8,1.1,0.2,gun,g);
+  const zt=textPlane(textTex([{t:'Z790',font:'italic 800 84px "Segoe UI",Arial'}],{color:'#c9ccd2'}),5,1.25);
+  place(zt,mbx(7.3),mby(-10.7),z0+1.12,g);
+  // SATA, тақтадағы ұсақ бөлшектер
+  for(let i=0;i<4;i++) mbBox(11.4,12.1,-14+i*0.95,-13.3+i*0.95,0.9,black,g);
+  for(let i=0;i<6;i++) mbBox(-10+i*1.6,-9.2+i*1.6,-15.1,-14.6,0.6,black,g);
+  for(const [lx,ly] of MB_HOLES){ const ring=new THREE.Mesh(new THREE.TorusGeometry(0.32,0.08,6,16),std(0xc8ccd2,0.9,0.3)); place(ring,mbx(lx),mby(ly),z0+0.02,g); }
+  return g;
+}
+function buildCPU(){
+  const g=new THREE.Group(); const z0=MB.z0;
+  boxMM(mbx(-5.375),mbx(-1.625),mby(4.25),mby(8.75),z0+0.3,z0+0.42,std(0x2f6b3c,0.2,0.5),g);
+  rboxMM(mbx(-5.1),mbx(-1.9),mby(4.7),mby(8.3),z0+0.42,z0+0.72,0.08,std(0xd0d3d8,0.95,0.28),g);
+  const tri=new THREE.Shape(); tri.moveTo(0,0); tri.lineTo(0.5,0); tri.lineTo(0,0.5); tri.lineTo(0,0);
+  const tm=new THREE.Mesh(new THREE.ShapeGeometry(tri),std(0xd8b04a,0.9,0.3)); place(tm,mbx(-5.3),mby(4.32),z0+0.425,g);
+  const lab=textPlane(textTex([{t:'CPU',font:'700 70px Arial'},{t:'24C · 5.8 GHz',font:'500 40px Arial'}],{color:'#7f848c',h:160}),2.6,1.3);
+  place(lab,mbx(-3.5),mby(6.5),z0+0.725,g);
+  return g;
+}
+function buildCooler(){
+  const g=new THREE.Group();
+  const sx=mbx(-3.5), sy=mby(6.5);
+  const nickel=std(0xd9dbde,1.0,0.22), alu=std(0xc9ccd1,0.9,0.32);
+  rboxMM(sx-2.3,sx+2.3,sy-4.3,sy+4.3,-9.08,-8.1,0.15,nickel,g);
+  boxMM(sx-0.6,sx+0.6,sy-5.6,sy+5.6,-8.1,-7.8,std(0x9ea3aa,0.9,0.35),g);
+  for(const d of [-5.1,5.1]) cylAxis(0.32,0.6,std(0x24252a,0.6,0.4),'z',sx,sy+d,-7.6,g,12);
+  const towers=[-16.55,-9.05];
+  const finGeo=new THREE.BoxGeometry(5,13,0.05);
+  const dummy=new THREE.Object3D();
+  for(const tx of towers){
+    const n=48, inst=new THREE.InstancedMesh(finGeo,alu,n);
+    for(let i=0;i<n;i++){ dummy.position.set(tx,sy,-4.9+i*0.24); dummy.updateMatrix(); inst.setMatrixAt(i,dummy.matrix); }
+    g.add(inst);
+    rboxMM(tx-2.6,tx+2.6,sy-6.6,sy+6.6,6.5,6.72,0.08,nickel,g);
+  }
+  const yo=[-3.75,-2.25,-0.75,0.75,2.25,3.75];
+  yo.forEach((o,j)=>{
+    const dx=j%2?1.3:-1.3, y=sy+o, xa=towers[0]+dx, xb=towers[1]+dx;
+    const pts=[[xa,6.6],[xa,-1],[xa+0.4*(sx-xa),-5.6],[sx-1.6,-8.55],[sx+1.6,-8.55],[xb+0.4*(sx-xb),-5.6],[xb,-1],[xb,6.6]]
+      .map(([x,z])=>new THREE.Vector3(x,y,z));
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false,'centripetal'),80,0.3,10),nickel); g.add(tube);
+    cylAxis(0.36,0.22,nickel,'z',xa,y,6.82,g,14); cylAxis(0.36,0.22,nickel,'z',xb,y,6.82,g,14);
+  });
+  for(const [x,z] of [[-12.8,1.4],[-5.3,2.0]]){ const f=makeFan({size:14,style:'noctua',kind:'cooler'}); f.rotation.y=-Math.PI/2; f.position.set(x,sy,z); g.add(f); }
+  return g;
+}
+function buildRAM(){
+  const g=new THREE.Group(); const z0=MB.z0;
+  const spreader=std(0x2a2c31,0.75,0.33), gold=std(0xd4a845,1,0.3);
+  for(const lx of [5.2,7.4]){
+    const x=mbx(lx);
+    boxMM(x-0.08,x+0.08,mby(-1.15),mby(12.15),z0+0.3,z0+0.95,gold,g);
+    rboxMM(x-0.36,x+0.36,mby(-1.2),mby(12.2),z0+0.9,z0+3.75,0.08,spreader,g);
+    for(let k=0;k<4;k++) boxMM(x-0.38,x+0.38,mby(0.2+k*2.9),mby(1.4+k*2.9),z0+1.3,z0+3.2,std(0x404249,0.8,0.3),g);
+    rboxMM(x-0.3,x+0.3,mby(-1.0),mby(12.0),z0+3.75,z0+4.15,0.12,glowMat(0xf4efe6,0xffd9a8,1.6,true,{transparent:true,opacity:0.95}),g);
+  }
+  return g;
+}
+function buildM2(){
+  const g=new THREE.Group(); const z0=MB.z0;
+  boxMM(mbx(-6.6),mbx(1.6),mby(-0.3),mby(1.9),z0+0.45,z0+0.55,std(0x0f1013,0.3,0.5),g);
+  boxMM(mbx(-7.0),mbx(-6.6),mby(-0.2),mby(1.8),z0+0.45,z0+0.53,std(0xd4a845,1,0.3),g);
+  boxMM(mbx(-5.7),mbx(-4.1),mby(0.1),mby(1.5),z0+0.55,z0+0.7,std(0x1c1d21,0.3,0.45),g);
+  boxMM(mbx(-3.4),mbx(-0.8),mby(0),mby(1.6),z0+0.55,z0+0.7,std(0x1c1d21,0.3,0.45),g);
+  const lab=std(0xffffff,0.1,0.6,{map:textTex([{t:'NVMe SSD  2TB',font:'700 46px Arial'},{t:'PCIe 4.0 x4 · M.2 2280',font:'500 32px Arial'}],{color:'#e9ebef',bg:'#1d2a44',w:512,h:140})});
+  boxMM(mbx(-6.2),mbx(1.3),mby(-0.15),mby(1.75),z0+0.71,z0+0.73,lab,g);
+  return g;
+}
+function buildGPU(){
+  const g=new THREE.Group();
+  const shroud=std(0x8e9298,0.88,0.3), dark=std(0x26282c,0.6,0.4);
+  rboxMM(-21.2,8.8,18.4,23.9,-8.9,4.2,0.45,shroud,g);
+  boxMM(-9.5,-3.5,18.3,23.95,-8.95,4.28,std(0x18191c,0.6,0.45,{map:finTex}),g);
+  rboxMM(-21.2,8.8,23.9,24.25,-8.9,4.2,0.1,dark,g);
+  boxMM(-16,-6.5,23.95,24.1,-9.6,-8.9,std(0xd4a845,1,0.3),g);
+  boxMM(-22.2,-21.95,17.8,25.0,-9.2,3.0,std(0xc4c7cc,0.92,0.32),g);
+  for(const z of [-7,-4.3,-1.6,1.1]) boxMM(-22.6,-22.2,20.0,21.3,z-1.0,z+1.0,std(0x0b0b0c,0.2,0.6),g);
+  boxMM(-20.5,-10,23.15,23.55,4.2,4.3,glowMat(0xffffff,0xf2f6ff,1.4,true),g);
+  const t=textPlane(textTex([{t:'GPU · 24 GB',font:'800 64px "Segoe UI",Arial'}],{color:'#2a2c31'}),7.2,1.8);
+  place(t,3.2,21.1,4.23,g);
+  boxMM(-1.5,0.8,20.5,22.8,4.2,4.9,std(0x111214,0.2,0.6),g);
+  for(const x of [-15,2.5]){ const f=makeFan({size:10,depth:0.8,style:'gpu',kind:'gpu'}); f.rotation.x=Math.PI/2; f.position.set(x,17.95,-2.35); g.add(f); }
+  return g;
+}
+function buildPSU(){
+  const g=new THREE.Group();
+  rboxMM(-22.1,-6.1,0.5,9.1,-9.2,5.8,0.35,std(0x141518,0.35,0.55),g);
+  const f=makeFan({size:12.5,depth:0.6,style:'psu',kind:'psu'}); f.rotation.x=Math.PI/2; f.position.set(-14.1,0.2,-1.7); g.add(f);
+  const hp=new THREE.Mesh(new THREE.PlaneGeometry(14.2,7.8),std(0x202125,0.6,0.5,{map:honeyTex})); hp.rotation.y=-Math.PI/2; place(hp,-22.12,4.8,-1.7,g);
+  boxMM(-22.3,-22.1,1.8,4.4,1.0,4.4,std(0x0c0c0d,0.2,0.6),g);
+  boxMM(-22.35,-22.1,5.6,7.0,2.3,3.6,std(0x0c0c0d,0.4,0.3),g);
+  const lab=textPlane(textTex([{t:'850W',font:'800 92px "Segoe UI",Arial'},{t:'80 PLUS GOLD · FULLY MODULAR',font:'600 30px Arial'}],{color:'#e9ebef',h:180}),11,3.9);
+  place(lab,-14.1,4.8,5.83,g);
+  for(let i=0;i<4;i++) boxMM(-6.12,-5.95,1.5+i*1.8,2.8+i*1.8,-7.5,-3,std(0x0c0c0d,0.2,0.6),g);
+  return g;
+}
+
+/* =========================================================
+   БӨЛШЕКТЕР ТІЗІЛІМІ
+   ========================================================= */
+const parts={};
+const matEntries=[];
+const pickables=[];
+const builders={case:buildCase,glass:buildGlass,frontPanel:buildFrontPanel,topFilter:buildTopFilter,frontFans:buildFrontFans,topFans:buildTopFans,rearFan:buildRearFan,mobo:buildMobo,cpu:buildCPU,cooler:buildCooler,ram:buildRAM,m2:buildM2,gpu:buildGPU,psu:buildPSU};
+for(const id of Object.keys(builders)){
+  const group=builders[id]();
+  scene.add(group);
+  const def=PART_DEF[id];
+  const box=new THREE.Box3().setFromObject(group);
+  const center=box.getCenter(new THREE.Vector3()), size=box.getSize(new THREE.Vector3());
+  const part={id,group,off:new THREE.Vector3(...def.off),delay:def.delay,parent:def.parent||null,xyFirst:!!def.xyFirst,
+    p:1,goal:1,center,radius:size.length()/2,info:INFO[id]};
+  parts[id]=part;
+  if(id==='case'){ part.p=part.goal=0; }
+  const seen=new Set();
+  group.traverse(o=>{
+    if(!(o.isMesh)) return;
+    o.castShadow=!o.userData.noShadow && !(o.material.transparent && o.material.opacity<0.5);
+    o.receiveShadow=true;
+    if(seen.has(o.material) || o.material.userData.__reg){ o.material=o.material.clone(); }
+    seen.add(o.material);
+    const m=o.material; m.userData.__reg=true;
+    o.userData.partId=id;
+    pickables.push(o);
+    matEntries.push({m,part,baseEm:m.emissive?m.emissive.clone():null,baseEI:m.emissiveIntensity??1,baseOp:m.opacity,baseTr:m.transparent,baseDW:m.depthWrite,glow:m.userData.glow||null});
+  });
+}
+// ерекше нүктелер (белгілер үшін)
+parts.case.center.set(0,49.5,0);
+parts.mobo.center.set(mbx(-6),mby(-9),MB.z0+1);
+parts.psu.center.y=9.5; parts.gpu.center.y=24.5;
+
+function partOffset(part,useGoal=false,out=new THREE.Vector3()){
+  const o=part.off, p=useGoal?part.goal:part.p;
+  const hasZ=o.z!==0, hasXY=o.x!==0||o.y!==0;
+  let a,b; // a: z фазасы, b: xy фазасы
+  if(hasZ&&hasXY){
+    if(part.xyFirst){ b=ease(clamp(p*2,0,1)); a=ease(clamp(p*2-1,0,1)); }
+    else { a=ease(clamp(p*2,0,1)); b=ease(clamp(p*2-1,0,1)); }
+  } else { a=b=ease(p); }
+  out.set(o.x*b,o.y*b,o.z*a);
+  if(part.parent){ out.add(partOffset(parts[part.parent],useGoal)); }
+  return out;
+}
+function worldCenter(part,useGoal=false){ return part.center.clone().add(partOffset(part,useGoal)); }
+
+/* =========================================================
+   АУА АҒЫНЫ (бөлшектер)
+   ========================================================= */
+const AIR_N=650;
+const airGeo=new THREE.BufferGeometry();
+const airPos=new Float32Array(AIR_N*3), airCol=new Float32Array(AIR_N*3), airHeat=new Float32Array(AIR_N);
+airGeo.setAttribute('position',new THREE.BufferAttribute(airPos,3));
+airGeo.setAttribute('color',new THREE.BufferAttribute(airCol,3));
+const airMat=new THREE.PointsMaterial({size:1.15,map:sprite,vertexColors:true,transparent:true,opacity:0.9,depthWrite:false});
+const air=new THREE.Points(airGeo,airMat); air.frustumCulled=false; air.visible=false; scene.add(air);
+function spawnAir(i,anyX){
+  airPos[i*3]=anyX?rand(-20,21.5):rand(19.5,21.5);
+  airPos[i*3+1]=rand(10.6,45); airPos[i*3+2]=rand(-6.5,8); airHeat[i]=0;
+}
+for(let i=0;i<AIR_N;i++) spawnAir(i,true);
+const COLD=new THREE.Color(0x2e8bff), HOT=new THREE.Color(0xff6a1f), tmpC=new THREE.Color();
+
+/* =========================================================
+   КҮЙ
+   ========================================================= */
+const state={T:1,Tanim:null,mode:'global',step:0,power:false,powerLevel:0,load:0.2,
+  cpuT:24,gpuT:24,caseRpm:0,coolerRpm:0,gpuRpm:0,psuRpm:0,cpuW:0,gpuW:0,
+  selected:null,hover:null,isolate:false,labels:true,xray:false,bootXray:false,air:true,rgb:'classic',
+  bootHi:null,stepHi:[],playing:false};
+const ACCENT=new THREE.Color(0x2f7bff);
+
+/* ---------- материалдарды жаңарту ---------- */
+function glowColor(gl,t){
+  if(state.rgb==='rainbow' && gl.rgb){ return tmpC.setHSL((t*0.12+gl.ph)%1,0.9,0.55); }
+  return tmpC.set(gl.c);
+}
+function hlAmount(part,t){
+  let h=0;
+  if(state.bootHi===part.id) h=Math.max(h,0.35+0.2*Math.sin(t*5));
+  if(state.stepHi.includes(part.id)) h=Math.max(h,0.22+0.16*Math.sin(t*4.5));
+  if(state.selected===part.id) h=Math.max(h,0.24+0.08*Math.sin(t*3));
+  if(state.hover===part.id) h=Math.max(h,0.16);
+  return h;
+}
+const XRAY_IDS=new Set(['case','glass','frontPanel','topFilter']);
+const em=new THREE.Color();
+function updateMaterials(t){
+  const glassFade=1-0.9*ease(parts.glass.p);
+  const ghostSel = state.isolate && state.selected;
+  const xr = state.xray || state.bootXray;
+  for(const e of matEntries){
+    const m=e.m, part=e.part;
+    if(m.emissive){
+      let inten=e.baseEI;
+      if(e.glow){
+        const lvl = state.rgb==='off' && e.glow.rgb ? 0 : state.powerLevel;
+        em.copy(glowColor(e.glow,t)); inten=e.glow.i*lvl;
+      } else em.copy(e.baseEm);
+      const h=hlAmount(part,t);
+      if(h>0){ em.multiplyScalar(inten).lerp(ACCENT,h); inten=1; }
+      m.emissive.copy(em); m.emissiveIntensity=inten;
+    }
+    let op=e.baseOp, tr=e.baseTr, dw=e.baseDW;
+    if(part.id==='glass'){ op*=glassFade; tr=true; }
+    if(xr && XRAY_IDS.has(part.id)){ op=Math.min(op,part.id==='case'?0.14:0.06); tr=true; dw=false; }
+    if(ghostSel && part.id!==state.selected){ op=Math.min(op,0.07); tr=true; dw=false; }
+    if(m.transparent!==tr){ m.transparent=tr; m.needsUpdate=true; }
+    m.opacity=op; m.depthWrite=dw;
+  }
+}
+
+/* =========================================================
+   АНИМАЦИЯ ЛОГИКАСЫ
+   ========================================================= */
+function stageGoal(T,d){ return clamp((T-d)/0.5,0,1); }
+function updateParts(dt){
+  if(state.Tanim){
+    const a=state.Tanim; a.t+=dt/a.dur; const k=clamp(a.t,0,1);
+    state.T=a.from+(a.to-a.from)*k;
+    if(k>=1) state.Tanim=null;
+    syncSlider();
+  }
+  const rate = state.mode==='step'?0.85:1.7;
+  for(const id in parts){
+    const part=parts[id];
+    if(id==='case') continue;
+    if(state.mode==='global') part.goal=stageGoal(state.T,part.delay);
+    const d=part.goal-part.p;
+    part.p+=clamp(d,-rate*dt,rate*dt);
+  }
+  for(const id in parts){ const part=parts[id]; part.group.position.copy(partOffset(part)); }
+}
+function isAssembled(){ return Object.values(parts).every(p=>p.p<0.005&&p.goal<0.005); }
+function maxExplode(){ let m=0; for(const id in parts) m=Math.max(m,parts[id].p); return m; }
+function animateT(to,dur){
+  state.mode='global'; state.stepHi=[];
+  if(to>0) guardPower();
+  const from=state.T;
+  if(Math.abs(to-from)<0.001){ state.Tanim=null; return; }
+  state.Tanim={from,to,t:0,dur:dur??(1.2+2.0*Math.abs(to-from))};
+}
+function waitUntil(fn){ return new Promise(res=>{ const ch=()=>{ if(fn()) res(); else requestAnimationFrame(ch); }; ch(); }); }
+async function assembleAll(){
+  stopPlay();
+  if(state.mode==='step'){ state.T=maxExplode(); }
+  animateT(0);
+  flyTo(VIEW_ASSEMBLED.pos,VIEW_ASSEMBLED.tgt,2.2);
+  await waitUntil(isAssembled);
+}
+
+/* ---------- камера ---------- */
+let camAnim=null;
+function flyTo(pos,tgt,dur=1.2){ camAnim={p0:camera.position.clone(),p1:pos.clone(),t0:controls.target.clone(),t1:tgt.clone(),t:0,dur}; }
+controls.addEventListener('start',()=>{ camAnim=null; });
+function updateCam(dt){
+  if(!camAnim) return;
+  camAnim.t+=dt/camAnim.dur; const k=ease(clamp(camAnim.t,0,1));
+  camera.position.lerpVectors(camAnim.p0,camAnim.p1,k);
+  controls.target.lerpVectors(camAnim.t0,camAnim.t1,k);
+  if(camAnim.t>=1) camAnim=null;
+}
+function focusPart(id,useGoal=true){
+  const part=parts[id]; const c=worldCenter(part,useGoal);
+  const dir=camera.position.clone().sub(controls.target).normalize();
+  const dist=clamp(part.radius*3.0,26,170);
+  flyTo(c.clone().add(dir.multiplyScalar(dist)),c,1.2);
+}
+function resetView(){ const v=maxExplode()>0.3?VIEW_EXPLODED:VIEW_ASSEMBLED; flyTo(v.pos,v.tgt,1.2); }
+
+/* ---------- симуляция ---------- */
+function updateSim(dt){
+  state.powerLevel+=clamp((state.power?1:0)-state.powerLevel,-dt*1.2,dt*1.5);
+  const mb=parts.mobo.p;
+  innerLight.intensity = 900*(1-mb);
+  rgbLight.intensity = state.rgb==='off'?0:500*state.powerLevel*(1-mb);
+  if(state.rgb==='rainbow') rgbLight.color.setHSL((performance.now()/1000*0.12)%1,0.9,0.55); else rgbLight.color.set(0x4aa8ff);
+  const on=state.power;
+  const L=state.load;
+  state.cpuW = on? 10+243*Math.pow(L,1.1) : 0;
+  state.gpuW = on? 22+328*L : 0;
+  const caseT = on? 500+1100*smooth(35,82,state.cpuT) : 0;
+  const coolT = on? 450+1250*smooth(33,85,state.cpuT) : 0;
+  const gpuTg = on? (state.gpuT<50 ? (state.gpuRpm>0&&state.gpuT>46?900:0) : 900+(state.gpuT-50)*60) : 0;
+  const total = state.cpuW+state.gpuW+(on?45:0);
+  const psuT = on&&total>380 ? 400+(total-380)*2.2 : 0;
+  const k=1-Math.exp(-dt*1.3);
+  state.caseRpm+=(caseT-state.caseRpm)*k; state.coolerRpm+=(coolT-state.coolerRpm)*k;
+  state.gpuRpm+=(gpuTg-state.gpuRpm)*k; state.psuRpm+=(psuT-state.psuRpm)*k;
+  const Rc=0.34-0.13*clamp((state.coolerRpm-400)/1300,0,1);
+  const Rg=state.gpuRpm<100?0.24:0.24-0.09*clamp((state.gpuRpm-900)/1500,0,1);
+  const cpuS=24+state.cpuW*Rc, gpuS=24+state.gpuW*Rg;
+  state.cpuT+=(cpuS-state.cpuT)*(1-Math.exp(-dt/2.2));
+  state.gpuT+=(gpuS-state.gpuT)*(1-Math.exp(-dt/3.5));
+}
+function updateFans(dt){
+  for(const f of FANS){
+    const rpm = f.kind==='case'?state.caseRpm : f.kind==='cooler'?state.coolerRpm : f.kind==='gpu'?state.gpuRpm : state.psuRpm;
+    f.rotor.rotation.z -= rpm/60*Math.PI*2*0.11*dt;
+  }
+}
+function updateAir(dt){
+  const show = state.air && state.powerLevel>0.3 && maxExplode()<0.02;
+  air.visible=show;
+  if(!show) return;
+  airMat.opacity=0.9*state.powerLevel;
+  const spd=4+20*clamp(state.caseRpm/1600,0,1);
+  const L=state.load;
+  for(let i=0;i<AIR_N;i++){
+    let x=airPos[i*3], y=airPos[i*3+1], z=airPos[i*3+2];
+    let vx=-1, vy=0.08, vz=0;
+    if(y>37 && x>-17 && x<13) vy+=0.25+1.3*smooth(37,44,y);
+    if(x<-16.5){
+      if(y>29.5&&y<42.5){ vx=-1.2; vy=(36-y)*0.05; }
+      else { vx=-0.12; vy = y<29.5?1.1:-0.5; }
+    }
+    vy+=(Math.random()-0.5)*0.7; vz+=(Math.random()-0.5)*0.7;
+    x+=vx*spd*dt; y+=vy*spd*dt; z+=vz*spd*dt*0.6;
+    z=clamp(z,-9,10); if(y<10.2) y=10.2;
+    if(x>-21&&x<9&&y>16&&y<26) airHeat[i]+=dt*0.9*(0.25+L);
+    if(x>-19.5&&x<-4&&y>27&&y<42.5) airHeat[i]+=dt*1.2*(0.25+L);
+    if(x<-23||y>48.5){ spawnAir(i,false); continue; }
+    airPos[i*3]=x; airPos[i*3+1]=y; airPos[i*3+2]=z;
+    tmpC.copy(COLD).lerp(HOT,clamp(airHeat[i],0,1));
+    airCol[i*3]=tmpC.r; airCol[i*3+1]=tmpC.g; airCol[i*3+2]=tmpC.b;
+  }
+  airGeo.attributes.position.needsUpdate=true; airGeo.attributes.color.needsUpdate=true;
+}
+
+/* =========================================================
+   UI: БЕЛГІЛЕР, ТАҢДАУ, АҚПАРАТ
+   ========================================================= */
+const $=id=>document.getElementById(id);
+const labelsEl=$('labels'); const labelDivs={};
+for(const id of LIST_ORDER){
+  const d=document.createElement('div'); d.className='lbl';
+  d.innerHTML=`<span class="pill">${INFO[id].short}</span><i class="stem"></i><i class="pt"></i>`;
+  d.querySelector('.pill').addEventListener('click',()=>selectPart(id,true));
+  labelsEl.appendChild(d); labelDivs[id]=d;
+}
+const proj=new THREE.Vector3();
+function updateLabels(){
+  labelsEl.style.display=state.labels?'':'none';
+  if(!state.labels) return;
+  const w=viewport.clientWidth, h=viewport.clientHeight;
+  const glassFade=1-0.9*ease(parts.glass.p);
+  for(const id in labelDivs){
+    const d=labelDivs[id], part=parts[id];
+    proj.copy(part.center).add(partOffset(part)).project(camera);
+    let vis = proj.z<1 && Math.abs(proj.x)<1.1 && Math.abs(proj.y)<1.1;
+    if(id==='glass' && (glassFade<0.5 || !part.group.visible)) vis=false;
+    if(state.isolate && state.selected && state.selected!==id) vis=false;
+    if(!vis){ d.style.opacity='0'; d.style.visibility='hidden'; continue; }
+    d.style.visibility='visible'; d.style.opacity='1';
+    d.classList.toggle('sel',state.selected===id);
+    const x=(proj.x*0.5+0.5)*w, y=(-proj.y*0.5+0.5)*h;
+    d.style.transform=`translate(${x}px,${y}px) translate(-50%,calc(-100% + 3px))`;
+  }
+}
+
+const raycaster=new THREE.Raycaster(); const ndc=new THREE.Vector2();
+function pick(ev){
+  const r=renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);
+  raycaster.setFromCamera(ndc,camera);
+  const hits=raycaster.intersectObjects(pickables,false);
+  const glassFade=1-0.9*ease(parts.glass.p);
+  let glassHit=null;
+  for(const h of hits){
+    const o=h.object, id=o.userData.partId;
+    if(!o.visible || !parts[id].group.visible) continue;
+    if(state.isolate && state.selected && id!==state.selected) continue;
+    if((state.xray||state.bootXray) && XRAY_IDS.has(id) && !o.userData.powerButton) continue;
+    if(id==='glass'){ if(glassFade>0.5 && !glassHit) glassHit=h; continue; }
+    return h;
+  }
+  return glassHit;
+}
+const tooltip=$('tooltip');
+let hoverRAF=false, lastMove=null;
+renderer.domElement.addEventListener('pointermove',ev=>{
+  lastMove=ev;
+  if(hoverRAF) return; hoverRAF=true;
+  requestAnimationFrame(()=>{
+    hoverRAF=false; const e=lastMove; if(!e) return;
+    const h=pick(e);
+    const id=h?h.object.userData.partId:null;
+    state.hover=id;
+    renderer.domElement.style.cursor=id?'pointer':'';
+    if(id && e.pointerType!=='touch'){
+      const r=viewport.getBoundingClientRect();
+      const isPB=h.object.userData.powerButton;
+      tooltip.innerHTML=isPB?`<b>Қосу батырмасы</b>${state.power?'Өшіру үшін басыңыз':'Компьютерді қосу үшін басыңыз'}`:`<b>${INFO[id].short}</b>Толығырақ білу үшін басыңыз`;
+      tooltip.hidden=false;
+      tooltip.style.left=Math.min(e.clientX-r.left+14,r.width-200)+'px';
+      tooltip.style.top=(e.clientY-r.top+14)+'px';
+    } else tooltip.hidden=true;
+  });
+});
+renderer.domElement.addEventListener('pointerleave',()=>{ state.hover=null; tooltip.hidden=true; });
+let downAt=null;
+renderer.domElement.addEventListener('pointerdown',ev=>{ downAt={x:ev.clientX,y:ev.clientY}; });
+renderer.domElement.addEventListener('pointerup',ev=>{
+  if(!downAt) return; const moved=Math.hypot(ev.clientX-downAt.x,ev.clientY-downAt.y); downAt=null;
+  if(moved>6) return;
+  const h=pick(ev);
+  if(!h){ selectPart(null); return; }
+  if(h.object.userData.powerButton){ togglePower(); return; }
+  selectPart(h.object.userData.partId,false);
+});
+
+const infoEl=$('info');
+function selectPart(id,focus=false){
+  state.selected=id;
+  if(!id){ state.isolate=false; infoEl.hidden=true; updateIsoBtn(); renderPartList(); return; }
+  const inf=INFO[id];
+  $('infoCat').textContent=inf.cat; $('infoCat').style.background=CATS[inf.cat];
+  $('infoName').textContent=inf.name; $('infoDesc').textContent=inf.desc;
+  $('infoSpecs').innerHTML=inf.specs.map(s=>{ const i=s.indexOf(':'); return i>0?`<li><span class="muted">${s.slice(0,i)}:</span><b>${s.slice(i+1)}</b></li>`:`<li>${s}</li>`; }).join('');
+  $('infoHow').textContent=inf.how;
+  infoEl.hidden=false; infoEl.scrollTop=0;
+  infoEl.style.animation='none'; void infoEl.offsetWidth; infoEl.style.animation='';
+  updateIsoBtn(); renderPartList();
+  if(focus) focusPart(id,false);
+  if(window.innerWidth<=900) $('sidebar').classList.remove('open');
+}
+function updateIsoBtn(){ $('isoBtn').classList.toggle('toggled',state.isolate); $('isoBtn').textContent=state.isolate?'Барлығын көрсету':'Оқшаулау'; }
+$('infoClose').onclick=()=>selectPart(null);
+$('isoBtn').onclick=()=>{ state.isolate=!state.isolate; updateIsoBtn(); if(state.isolate&&state.selected) focusPart(state.selected,false); };
+$('focusBtn').onclick=()=>{ if(state.selected) focusPart(state.selected,false); };
+
+/* ---------- бөлшектер тізімі ---------- */
+$('legend').innerHTML=Object.entries(CATS).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('');
+function renderPartList(){
+  $('partList').innerHTML=LIST_ORDER.map(id=>{const inf=INFO[id];return `<button class="part-item ${state.selected===id?'active':''}" data-id="${id}"><i class="dot" style="background:${CATS[inf.cat]}"></i><span><div class="nm">${inf.name}</div><div class="ct">${inf.cat}</div></span></button>`;}).join('');
+}
+$('partList').addEventListener('click',e=>{ const b=e.target.closest('.part-item'); if(b) selectPart(b.dataset.id,true); });
+renderPartList();
+document.querySelectorAll('.node[data-p]').forEach(n=>n.addEventListener('click',()=>selectPart(n.dataset.p,true)));
+
+/* ---------- тостар, жазулар ---------- */
+let toastT=0;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2800); }
+function showCaption(html){ const c=$('caption'); c.innerHTML=html; c.hidden=false; c.style.animation='none'; void c.offsetWidth; c.style.animation=''; }
+function hideCaption(){ $('caption').hidden=true; }
+
+/* =========================================================
+   ҚУАТ
+   ========================================================= */
+function updatePowerUI(){
+  $('powerBtn').classList.toggle('on',state.power);
+  $('powerBtn').querySelector('.t').textContent=state.power?'Өшіру':'Қосу';
+  $('hud').hidden=!state.power;
+}
+let powerToken=0;
+async function setPower(on){
+  const tok=++powerToken;
+  if(on){
+    if(!isAssembled()){
+      toast('Алдымен компьютерді толық жинаймыз…');
+      await assembleAll();
+      if(tok!==powerToken) return;
+    }
+    state.power=true; updatePowerUI();
+    toast('Компьютер қосылды: желдеткіштер айналып, жүйе жұмыс істеп тұр');
+  } else {
+    state.power=false; updatePowerUI(); cancelBoot();
+  }
+}
+function togglePower(){ setPower(!state.power); }
+function guardPower(){
+  if(state.power){ state.power=false; powerToken++; updatePowerUI(); cancelBoot(); toast('Қауіпсіздік: бөлшектеу алдында компьютер өшірілді!'); }
+}
+$('powerBtn').onclick=togglePower;
+
+/* ---------- іске қосылу процесі ---------- */
+let bootToken=0;
+function cancelBoot(){ bootToken++; state.bootHi=null; state.bootXray=false; hideCaption(); }
+async function runBoot(){
+  cancelBoot(); const tok=bootToken;
+  stopPlay();
+  if(window.innerWidth<=900) $('sidebar').classList.remove('open');
+  if(!isAssembled()){ toast('Алдымен компьютерді жинаймыз…'); await assembleAll(); if(tok!==bootToken) return; }
+  else flyTo(VIEW_ASSEMBLED.pos,VIEW_ASSEMBLED.tgt,1.2);
+  state.power=false; powerToken++; updatePowerUI();
+  await sleep(500); if(tok!==bootToken) return;
+  state.power=true; updatePowerUI();
+  for(const s of BOOT){
+    if(tok!==bootToken) return;
+    state.bootHi=s.p; state.bootXray=!!s.xray; showCaption(s.t);
+    await sleep(3400);
+  }
+  if(tok!==bootToken) return;
+  state.bootHi=null; state.bootXray=false;
+  await sleep(2500); if(tok===bootToken) hideCaption();
+}
+$('bootBtn').onclick=runBoot;
+$('airBtn').onclick=async()=>{ state.air=true; if(!state.power) await setPower(true); else if(!isAssembled()) await assembleAll(); flyTo(VIEW_ASSEMBLED.pos,VIEW_ASSEMBLED.tgt,1.2); if(window.innerWidth<=900) $('sidebar').classList.remove('open'); toast('Көк — суық ауа, қызғылт сары — қызған ауа'); };
+
+/* ---------- HUD ---------- */
+let hudT=0;
+function setMeter(id,bar,txt,frac,col){ $(id).textContent=txt; const b=$(bar); b.style.width=(clamp(frac,0,1)*100).toFixed(1)+'%'; b.style.background=col; }
+const tcol=t=>t<60?'#2bb673':t<78?'#e0a100':'#e2463a';
+function updateHUD(dt){
+  hudT+=dt; if(hudT<0.2||$('hud').hidden) return; hudT=0;
+  setMeter('mCpu','bCpu',state.cpuT.toFixed(0)+' °C',(state.cpuT-20)/80,tcol(state.cpuT));
+  setMeter('mGpu','bGpu',state.gpuT.toFixed(0)+' °C',(state.gpuT-20)/70,tcol(state.gpuT));
+  setMeter('mFan','bFan',Math.round(state.caseRpm)+' айн/мин',state.caseRpm/1700,'#13a7bd');
+  const wall=(state.cpuW+state.gpuW+(state.power?45:0))/0.9;
+  setMeter('mPow','bPow',Math.round(wall)+' Вт',wall/850,wall>700?'#e2463a':'#1f6fff');
+}
+const loadRange=$('loadRange');
+function setLoad(v){ state.load=v/100; loadRange.value=v; $('loadVal').textContent=v+'%'; document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('active',+b.dataset.l===+v)); }
+loadRange.oninput=()=>setLoad(+loadRange.value);
+$('presets').onclick=e=>{ const b=e.target.closest('button'); if(b) setLoad(+b.dataset.l); };
+$('rgbSel').onchange=e=>{ state.rgb=e.target.value; };
+setLoad(20);
+
+/* =========================================================
+   ҚҰРАЛДАР ТАҚТАСЫ
+   ========================================================= */
+const explodeEl=$('explode');
+function syncSlider(){ const v=Math.round(state.T*100); explodeEl.value=v; $('explodeOut').textContent=v+'%'; }
+explodeEl.addEventListener('input',()=>{
+  stopPlay();
+  if(state.mode==='step'){ state.mode='global'; state.stepHi=[]; }
+  state.Tanim=null; state.T=+explodeEl.value/100;
+  if(state.T>0.01) guardPower();
+  $('explodeOut').textContent=explodeEl.value+'%';
+});
+$('disBtn').onclick=()=>{ stopPlay(); if(state.mode==='step') state.T=0; animateT(1); flyTo(VIEW_EXPLODED.pos,VIEW_EXPLODED.tgt,2.4); };
+$('asmBtn').onclick=()=>{ assembleAll(); };
+$('lblChk').onchange=e=>{ state.labels=e.target.checked; };
+$('xrayChk').onchange=e=>{ state.xray=e.target.checked; };
+$('glassChk').onchange=e=>{ parts.glass.group.visible=e.target.checked; };
+$('rotChk').onchange=e=>{ controls.autoRotate=e.target.checked; };
+$('resetBtn').onclick=resetView;
+$('themeBtn').onclick=()=>{ const r=document.documentElement; const d=r.dataset.theme==='dark'; r.dataset.theme=d?'light':'dark'; ground.material.opacity=d?0.16:0.4; try{localStorage.setItem('pc3d-theme',r.dataset.theme);}catch(e){} };
+try{ if(localStorage.getItem('pc3d-theme')==='dark'){ document.documentElement.dataset.theme='dark'; ground.material.opacity=0.4; } }catch(e){}
+$('fsBtn').onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); };
+$('shotBtn').onclick=()=>{ renderer.render(scene,camera); const a=document.createElement('a'); a.download='pc-3d-model.png'; a.href=renderer.domElement.toDataURL('image/png'); a.click(); toast('Сурет сақталды'); };
+$('menuBtn').onclick=()=>$('sidebar').classList.toggle('open');
+
+/* ---------- қойындылар ---------- */
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.id==='tab-'+b.dataset.tab));
+}));
+
+/* =========================================================
+   ҚАДАМДЫҚ ҚҰРАСТЫРУ
+   ========================================================= */
+let playTimer=null;
+function renderSteps(){
+  $('stepList').innerHTML=STEPS.map((s,i)=>`<li class="${i<state.step?'done':i===state.step?'cur':''}"><button data-i="${i}"><span class="n">${i<state.step?'✓':i}</span>${s.t}</button></li>`).join('');
+}
+function goStep(k){
+  k=clamp(k,0,STEPS.length-1);
+  cancelBoot();
+  state.mode='global'===state.mode?'step':state.mode; state.mode='step'; state.step=k; state.Tanim=null;
+  const installed=new Set(); for(let i=1;i<=k;i++) STEPS[i].parts.forEach(id=>installed.add(id));
+  const exploding = Object.values(parts).some(p=>p.id!=='case'&&!installed.has(p.id)&&p.goal<1);
+  if(exploding||k<STEPS.length-1) guardPower();
+  for(const id in parts){ if(id==='case') continue; parts[id].goal=installed.has(id)?0:1; }
+  const s=STEPS[k];
+  state.stepHi=s.parts.slice();
+  $('stepNum').textContent=`Қадам ${k} / ${STEPS.length-1}`;
+  $('stepTitle').textContent=s.t; $('stepText').textContent=s.d; $('stepTip').textContent='💡 '+s.tip;
+  $('buildProg').style.width=(k/(STEPS.length-1)*100)+'%';
+  $('prevStep').disabled=k===0; $('nextStep').textContent=k===STEPS.length-1?'Дайын ✓':'Келесі ▶';
+  renderSteps();
+  state.T=k===0?1:0.5; syncSlider();
+  if(s.parts.length){
+    const c=new THREE.Vector3(); s.parts.forEach(id=>c.add(worldCenter(parts[id],true))); c.multiplyScalar(1/s.parts.length);
+    const dir=camera.position.clone().sub(controls.target).normalize();
+    const r=Math.max(...s.parts.map(id=>parts[id].radius));
+    const dist = s.parts.includes('mobo')||s.parts.includes('glass')||s.parts.includes('frontPanel') ? 120 : clamp(r*3.6,48,120);
+    flyTo(c.clone().add(dir.multiplyScalar(dist)),c,1.4);
+  } else if(k===0) flyTo(VIEW_EXPLODED.pos,VIEW_EXPLODED.tgt,1.4);
+  if(s.action==='power'){ flyTo(VIEW_ASSEMBLED.pos,VIEW_ASSEMBLED.tgt,1.6); waitUntil(isAssembled).then(()=>{ if(state.mode==='step'&&state.step===k){ state.power=true; updatePowerUI(); toast('Құттықтаймыз! Компьютер сәтті жиналды және іске қосылды 🎉'); } }); }
+}
+function stopPlay(){ if(playTimer){ clearInterval(playTimer); playTimer=null; } $('playStep').textContent='⏵ Авто'; }
+$('buildStart').onclick=()=>{ $('buildStart').hidden=true; $('buildUI').hidden=false; goStep(0); };
+$('prevStep').onclick=()=>{ stopPlay(); goStep(state.step-1); };
+$('nextStep').onclick=()=>{ stopPlay(); if(state.step>=STEPS.length-1){ toast('Барлық қадамдар орындалды!'); return; } goStep(state.step+1); };
+$('playStep').onclick=()=>{
+  if(playTimer){ stopPlay(); return; }
+  if(state.step>=STEPS.length-1) goStep(0);
+  $('playStep').textContent='⏸ Тоқтату';
+  playTimer=setInterval(()=>{ if(state.step>=STEPS.length-1){ stopPlay(); return; } goStep(state.step+1); },3600);
+};
+$('stepList').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ stopPlay(); goStep(+b.dataset.i); } });
+
+/* =========================================================
+   ТЕСТ
+   ========================================================= */
+let qi=0, qScore=0, qAnswered=false;
+function renderQuiz(){
+  const box=$('quizBox');
+  if(qi>=QUIZ.length){
+    const pct=Math.round(qScore/QUIZ.length*100);
+    const msg=pct>=85?'Тамаша! Сіз компьютер құрылымын жақсы білесіз 🏆':pct>=60?'Жақсы нәтиже! Кейбір тақырыптарды қайталап шығыңыз.':'Бөлшектер бөлімін тағы бір рет қарап шығыңыз.';
+    box.innerHTML=`<div class="card" style="text-align:center"><div class="muted">Нәтиже</div><div class="score">${qScore} / ${QUIZ.length}</div><div class="progress"><i style="width:${pct}%"></i></div><p>${msg}</p><button class="btn primary" id="qRestart" style="width:100%;justify-content:center">Қайта бастау</button></div>`;
+    $('qRestart').onclick=()=>{ qi=0; qScore=0; renderQuiz(); };
+    return;
+  }
+  const q=QUIZ[qi]; qAnswered=false;
+  box.innerHTML=`<div class="muted" style="font-size:12px">Сұрақ ${qi+1} / ${QUIZ.length} · Ұпай: ${qScore}</div><div class="progress"><i style="width:${qi/QUIZ.length*100}%"></i></div>
+    <p style="font-weight:600;font-size:15px;margin-top:10px">${q.q}</p>
+    <div class="q-opts">${q.o.map((o,i)=>`<button data-i="${i}">${String.fromCharCode(65+i)}) ${o}</button>`).join('')}</div>
+    <div class="q-fb" id="qFb"></div>`;
+  box.querySelector('.q-opts').onclick=e=>{
+    const b=e.target.closest('button'); if(!b||qAnswered) return; qAnswered=true;
+    const i=+b.dataset.i, ok=i===q.a; if(ok) qScore++;
+    box.querySelectorAll('.q-opts button').forEach((x,j)=>{ x.disabled=true; if(j===q.a) x.classList.add('right'); else if(j===i) x.classList.add('wrong'); });
+    $('qFb').innerHTML=`<p style="color:${ok?'var(--ok)':'var(--bad)'};font-weight:700;margin:0 0 4px">${ok?'✓ Дұрыс!':'✗ Қате'}</p><p class="muted" style="margin:0 0 10px">${q.e}</p><button class="btn primary" id="qNext" style="width:100%;justify-content:center">${qi===QUIZ.length-1?'Нәтижені көру':'Келесі сұрақ ▶'}</button>`;
+    $('qNext').onclick=()=>{ qi++; renderQuiz(); };
+  };
+}
+renderQuiz();
+
+/* =========================================================
+   ПЕРНЕТАҚТА
+   ========================================================= */
+window.addEventListener('keydown',e=>{
+  if(e.target.closest('input,select,textarea')) return;
+  const k=e.key.toLowerCase();
+  if(k==='escape'){ selectPart(null); }
+  else if(k==='e'){ $('disBtn').click(); }
+  else if(k==='a'){ $('asmBtn').click(); }
+  else if(k==='p'){ togglePower(); }
+  else if(k==='r'){ resetView(); }
+  else if(k==='l'){ $('lblChk').click(); }
+  else if(k==='x'){ $('xrayChk').click(); }
+});
+
+/* =========================================================
+   ӨЛШЕМ ЖӘНЕ НЕГІЗГІ ЦИКЛ
+   ========================================================= */
+function resize(){
+  const w=viewport.clientWidth, h=viewport.clientHeight;
+  if(!w||!h) return;
+  renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(viewport); resize();
+
+let last=performance.now(), time=0, first=true;
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now; time+=dt;
+  updateParts(dt); updateCam(dt); updateSim(dt); updateFans(dt); updateAir(dt); updateMaterials(time);
+  controls.update(); renderer.render(scene,camera); updateLabels(); updateHUD(dt);
+  if(first){ first=false; window.__pcReady=true; const l=$('loader'); l.style.opacity='0'; setTimeout(()=>l.remove(),500); }
+  requestAnimationFrame(loop);
+}
+syncSlider(); updatePowerUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
