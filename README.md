@@ -34,3 +34,16 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Deploy on Railway
+
+1. Push the repo to GitHub, then in Railway: **New Project → Deploy from GitHub repo**. `railway.json` sets build/start; Node >= 22 is taken from `engines`.
+2. Add a **Volume** to the service and mount it at `/data` (the SQLite database must live on a volume, otherwise it is wiped on every deploy).
+3. Set **Variables**:
+   - `PORTAL_DB_PATH=/data/portal.db`
+   - `ADMIN_LOGIN=admin`
+   - `ADMIN_PASSWORD=<strong password>` (if unset, the default `admin` / `admin2026` is used — change it!)
+   - `PORTAL_SESSION_SECRET=<long random string>` (optional; otherwise generated and stored in the DB)
+4. **Settings → Networking → Generate Domain**.
+
+On every start the admin account is created if missing. If `ADMIN_PASSWORD` is set explicitly, the admin password is reset to it on each start.

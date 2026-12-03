@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -36,7 +37,30 @@ export function db(): DatabaseSync {
   seed(d);
   seedTeachers(d);
   migrateAdmin(d);
+  ensureAdmin(d);
   return d;
+}
+
+/**
+ * Администратор из переменных окружения (нужно на хостинге, где база создаётся с нуля):
+ * ADMIN_LOGIN (по умолчанию «admin») и ADMIN_PASSWORD (по умолчанию «admin2026»).
+ * Нет такого учителя — создаётся. Если ADMIN_PASSWORD задан явно, пароль при каждом запуске приводится к нему
+ * (так его можно сменить в панели хостинга). Без явного ADMIN_PASSWORD пароль, который сменили в кабинете, не трогаем.
+ */
+function ensureAdmin(d: DatabaseSync) {
+  const login = String(process.env.ADMIN_LOGIN || 'admin').replace(/\s+/g, ' ').trim().toLowerCase();
+  const explicit = !!process.env.ADMIN_PASSWORD;
+  const pw = String(process.env.ADMIN_PASSWORD || 'admin2026').trim();
+  if (!login || !pw) return;
+  const row = d.prepare('SELECT login FROM teachers WHERE login=?').get(login);
+  if (row && !explicit) {
+    d.prepare('UPDATE teachers SET admin=1 WHERE login=?').run(login);
+    return;
+  }
+  const salt = crypto.randomBytes(16).toString('hex');
+  const h = crypto.scryptSync(pw, salt, 32).toString('hex'); // тот же алгоритм, что в lib/auth.ts
+  if (row) d.prepare('UPDATE teachers SET salt=?, h=?, ph=NULL, admin=1 WHERE login=?').run(salt, h, login);
+  else d.prepare('INSERT INTO teachers(login,name,ph,salt,h,admin) VALUES(?,?,NULL,?,?,1)').run(login, 'Администратор', salt, h);
 }
 
 /**
