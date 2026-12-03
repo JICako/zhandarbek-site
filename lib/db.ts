@@ -24,6 +24,9 @@ export function db(): DatabaseSync {
   const d = new Sqlite(file);
   d.exec(`
     PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+    PRAGMA busy_timeout = 5000;
+    PRAGMA cache_size = -16000;
     CREATE TABLE IF NOT EXISTS students (id TEXT PRIMARY KEY, name TEXT NOT NULL, grp TEXT, data TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_students_grp ON students(grp);
     CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, data TEXT NOT NULL);

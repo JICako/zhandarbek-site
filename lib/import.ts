@@ -28,9 +28,13 @@ function cellText(v: ExcelJS.CellValue): string {
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-type Field = 'name' | 'group' | 'specialty' | 'login' | 'password' | 'admin' | 'course' | 'year';
+type Field = 'name' | 'last' | 'first' | 'patron' | 'group' | 'specialty' | 'login' | 'password' | 'admin' | 'course' | 'year';
 const HEAD: [Field, string[]][] = [
-  ['name', ['фио', 'атыжөні', 'аты', 'имя', 'фамилия', 'студент', 'оқушы', 'білімалушы', 'учитель', 'оқытушы', 'name']],
+  // полное ФИО в одном столбце (проверяется раньше «Фамилия», «Имя» — они могут быть отдельными столбцами)
+  ['name', ['фио', 'атыжөні', 'тегіаты', 'фамилияимя', 'студент', 'оқушы', 'білімалушы', 'учитель', 'оқытушы', 'name', 'ф.и.о']],
+  ['patron', ['отчество', 'әкесініңаты', 'әкесі', 'patronymic', 'middle']],
+  ['last', ['фамилия', 'тегі', 'surname', 'lastname', 'last']],
+  ['first', ['имя', 'аты', 'firstname', 'first']],
   ['group', ['группа', 'топ', 'group']],
   ['specialty', ['специальность', 'мамандық', 'specialty']],
   ['login', ['логин', 'login']],
@@ -51,10 +55,11 @@ type Table = { rows: { n: number; v: Partial<Record<Field, string>> }[]; missing
 function readSheet(ws: ExcelJS.Worksheet, need: Field[], anchor: Field = 'name'): Table | { error: string } {
   let headerRow = 0;
   const cols: Partial<Record<Field, number>> = {};
-  for (let r = 1; r <= Math.min(ws.rowCount, 10) && !headerRow; r++) {
+  for (let r = 1; r <= Math.min(ws.rowCount, 30) && !headerRow; r++) {
     const found: Partial<Record<Field, number>> = {};
     ws.getRow(r).eachCell({ includeEmpty: false }, (c, col) => { const f = fieldOf(cellText(c.value)); if (f && found[f] === undefined) found[f] = col; });
-    if (found[anchor] !== undefined) { headerRow = r; Object.assign(cols, found); }
+    const hasAnchor = found[anchor] !== undefined || (anchor === 'name' && (found.last !== undefined || found.first !== undefined));
+    if (hasAnchor) { headerRow = r; Object.assign(cols, found); }
   }
   if (!headerRow) return { error: anchor === 'group' ? 'не найдена строка заголовков (нужен столбец «Группа»)' : 'не найдена строка заголовков (нужен столбец «ФИО»)' };
   const rows: Table['rows'] = [];
@@ -63,6 +68,9 @@ function readSheet(ws: ExcelJS.Worksheet, need: Field[], anchor: Field = 'name')
     let any = false;
     for (const [f, col] of Object.entries(cols) as [Field, number][]) { v[f] = clean(cellText(row.getCell(col).value)); if (v[f]) any = true; }
     if (!any) continue;
+    // «Фамилия», «Имя», «Отчество» в отдельных столбцах → одно ФИО
+    if (anchor === 'name' && !v.name) v.name = clean([v.last, v.first, v.patron].filter(Boolean).join(' '));
+    if (anchor === 'name' && !v.name) continue;
     if (/^пример/i.test(v[anchor] || '')) continue; // строки-образцы из шаблона
     rows.push({ n: r, v });
   }
@@ -92,7 +100,11 @@ export async function runImport(buf: Buffer, apply: boolean): Promise<ImportResu
 
   const tables: Partial<Record<'students' | 'teachers' | 'groups', ExcelJS.Worksheet>> = {};
   for (const ws of wb.worksheets) { const k = sheetKind(ws.name); if (k && !tables[k]) tables[k] = ws; }
-  if (!tables.students && !tables.teachers && !tables.groups && wb.worksheets.length === 1) tables.students = wb.worksheets[0];
+  // листы названы иначе («Лист1», «Sheet1», «1 курс»…) — берём первый непустой лист, кроме инструкции
+  if (!tables.students && !tables.teachers && !tables.groups) {
+    const ws = wb.worksheets.find(w => w.rowCount > 0 && !/инструкц|instruction/i.test(w.name));
+    if (ws) tables.students = ws;
+  }
   if (!tables.students && !tables.teachers && !tables.groups) throw new Error('В файле нет листов «Студенты», «Учителя» или «Группы». Скачайте шаблон и заполните его.');
 
   const existingGroups = new Map((d.prepare('SELECT data FROM groups').all() as { data: string }[]).map(r => { const g = JSON.parse(r.data) as GroupRec; return [g.id, g] as const; }));

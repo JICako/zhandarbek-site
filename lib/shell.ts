@@ -37,7 +37,15 @@ export function runScript(s: LegacyScript): Promise<void> {
 }
 
 export async function runScripts(list: LegacyScript[]) {
-  for (const s of list) await runScript(s);
+  // Подряд идущие внешние скрипты скачиваются параллельно (async=false сохраняет порядок выполнения),
+  // inline-скрипт ждёт, пока выполнится всё, что стоит перед ним — порядок прежний, но без очереди из запросов.
+  let batch: LegacyScript[] = [];
+  const flush = async () => { const b = batch; batch = []; await Promise.all(b.map(runScript)); };
+  for (const s of list) {
+    if (s.src) batch.push(s);
+    else { await flush(); await runScript(s); }
+  }
+  await flush();
   // старые скрипты слушают window 'load'; в React он мог уже сработать
   if (document.readyState === 'complete') window.dispatchEvent(new Event('load'));
 }
